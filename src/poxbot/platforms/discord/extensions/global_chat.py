@@ -1257,8 +1257,8 @@ class GlobalChatCog(commands.Cog):
     )
     @app_commands.checks.has_permissions(manage_channels=True)
     async def globalchat_setup(self, interaction: Interaction, channel: TextChannel):
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
 
@@ -1311,8 +1311,8 @@ class GlobalChatCog(commands.Cog):
         interaction: Interaction,
         mode: Literal['bot', 'webhook'],
     ):
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
 
@@ -1373,8 +1373,8 @@ class GlobalChatCog(commands.Cog):
     )
     @app_commands.checks.has_permissions(manage_guild=True)
     async def globalchat_set_silent(self, interaction: Interaction, value: bool):
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
 
@@ -1433,8 +1433,8 @@ class GlobalChatCog(commands.Cog):
     )
     @app_commands.checks.has_permissions(manage_guild=True)
     async def globalchat_toggle(self, interaction: Interaction):
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
 
@@ -1495,8 +1495,8 @@ class GlobalChatCog(commands.Cog):
         description=app_commands.locale_str('command.global_chat.status.description'),
     )
     async def globalchat_status(self, interaction: Interaction):
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer()
+        loc = await self.bot.get_locale(interaction)
 
         if not interaction.guild or not self.bot.database.guild:
             return await interaction.followup.send(
@@ -1613,8 +1613,8 @@ class GlobalChatCog(commands.Cog):
     )
     @app_commands.checks.has_permissions(manage_messages=True)
     async def globalchat_pending(self, interaction: Interaction):
-        loc = str(await self.bot.get_locale(interaction))
         await interaction.response.defer(ephemeral=True)
+        loc = str(await self.bot.get_locale(interaction))
 
         if not interaction.guild or not self.bot.database.guild:
             return await interaction.followup.send(
@@ -1713,8 +1713,8 @@ class GlobalChatCog(commands.Cog):
         message_id: str,
         decision: app_commands.Choice[str],
     ):
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         if not interaction.guild or not self.bot.database.guild:
             return await interaction.followup.send(
@@ -1874,8 +1874,8 @@ class GlobalChatCog(commands.Cog):
         interaction: Interaction,
         user: Member,
     ) -> None:
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
         guild = interaction.guild
@@ -1949,8 +1949,8 @@ class GlobalChatCog(commands.Cog):
         interaction: Interaction,
         user: Member,
     ) -> None:
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
         guild = interaction.guild
@@ -2022,8 +2022,8 @@ class GlobalChatCog(commands.Cog):
         self,
         interaction: Interaction,
     ) -> None:
-        loc = await self.bot.get_locale(interaction)
         await interaction.response.defer(ephemeral=True)
+        loc = await self.bot.get_locale(interaction)
 
         database = self.bot.database.guild
         guild = interaction.guild
