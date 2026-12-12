@@ -171,7 +171,7 @@ def _censor_display_name(
     )
 
 
-def _escape_broadcast_mentions(content: str) -> str:
+def escape_broadcast_mentions(content: str) -> str:
     return re.sub(
         r'@(everyone|here)\b',
         lambda match: f'@\u200b{match.group(1)}',
@@ -959,7 +959,7 @@ class GlobalChatCog(commands.Cog):
             self.bot.resources.profanity_filter.is_profane,
         )
 
-        description_text = _escape_broadcast_mentions(original.content)
+        description_text = escape_broadcast_mentions(original.content)
 
         content_text = await self.censor_urls(description_text)
 
