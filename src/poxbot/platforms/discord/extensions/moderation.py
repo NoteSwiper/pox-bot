@@ -941,8 +941,12 @@ class ModerationCog(commands.Cog):
         ),
     )
     @app_commands.describe(
-        user='Select a Discord user.',
-        user_id='Enter a Discord user ID or mention.',
+        user=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user',
+        ),
+        user_id=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user_id',
+        ),
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
@@ -996,8 +1000,12 @@ class ModerationCog(commands.Cog):
         ),
     )
     @app_commands.describe(
-        user='Select a Discord user.',
-        user_id='Enter a Discord user ID or mention.',
+        user=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user',
+        ),
+        user_id=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user_id',
+        ),
     )
     @app_commands.guild_only()
     @is_bot_owner()
@@ -1033,8 +1041,12 @@ class ModerationCog(commands.Cog):
         ),
     )
     @app_commands.describe(
-        user='Select a Discord user.',
-        user_id='Enter a Discord user ID or mention.',
+        user=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user',
+        ),
+        user_id=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user_id',
+        ),
     )
     @app_commands.guild_only()
     @is_bot_owner()
