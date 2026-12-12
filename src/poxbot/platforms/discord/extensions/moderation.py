@@ -44,10 +44,28 @@ class ModerationCog(commands.Cog):
         except (TypeError, ValueError):
             return BlacklistEntryMatchType.default
 
+    @staticmethod
+    def _parse_user_target(user: User | None, user_id: str | None) -> int | None:
+        if user is not None:
+            return user.id if user_id is None else None
+
+        if user_id is None:
+            return None
+
+        match = re.fullmatch(
+            r'(?:<@!?([0-9]{17,20})>|([0-9]{17,20}))',
+            user_id.strip(),
+        )
+        if match is None:
+            return None
+
+        target_id = int(match.group(1) or match.group(2))
+        return target_id if 0 < target_id < 1 << 64 else None
+
     async def _add_user_restriction(
         self,
         interaction: Interaction,
-        user: User | Member,
+        user: User | Member | int,
         *,
         scope: int,
         command_name: str,
@@ -89,7 +107,8 @@ class ModerationCog(commands.Cog):
 
         now_timestamp = now.timestamp()
         expires_at = until.timestamp() if until is not None else None
-        target_id = str(user.id)
+        target_id = user.id if isinstance(user, (User, Member)) else user
+        target_value = str(target_id)
 
         entries = await database.get_moderation_entries(
             item_type='user',
@@ -97,7 +116,7 @@ class ModerationCog(commands.Cog):
         )
 
         already_restricted = any(
-            entry.value == target_id
+            entry.value == target_value
             and (entry.expires_at is None or entry.expires_at > now_timestamp)
             for entry in entries
         )
@@ -114,7 +133,7 @@ class ModerationCog(commands.Cog):
 
         await database.add_moderation_entry(
             item_type='user',
-            value=target_id,
+            value=target_value,
             item_scope=scope,
             reasons=[reason] if reason else [],
             expires_at=expires_at,
@@ -129,19 +148,23 @@ class ModerationCog(commands.Cog):
         if command_name == 'serverban' and interaction.guild is not None:
             target_guild = interaction.guild
             target = (
-                user if isinstance(user, Member) else target_guild.get_member(user.id)
+                user if isinstance(user, Member) else target_guild.get_member(target_id)
             )
 
-            if target is not None:
-                try:
-                    await target.kick(reason=kick_reason)
-                except (Forbidden, HTTPException):
-                    failed_guilds.append(target_guild.name)
-                    self.bot.logger.exception(
-                        'Failed to kick restricted user %s from guild %s',
-                        user.id,
-                        target_guild.id,
-                    )
+            try:
+                if target is None:
+                    target = await target_guild.fetch_member(target_id)
+
+                await target.kick(reason=kick_reason)
+            except NotFound:
+                pass
+            except (Forbidden, HTTPException):
+                failed_guilds.append(target_guild.name)
+                self.bot.logger.exception(
+                    'Failed to kick restricted user %s from guild %s',
+                    target_id,
+                    target_guild.id,
+                )
 
         until_text = (
             f'<t:{int(expires_at)}:F>' if expires_at is not None else 'permanently'
@@ -151,7 +174,7 @@ class ModerationCog(commands.Cog):
             f'command.moderation.user.{command_name}.texts.success',
             loc,
             {
-                'user': user.mention,
+                'user': f'<@{target_id}>',
                 'until': until_text,
             },
         )
@@ -917,13 +940,22 @@ class ModerationCog(commands.Cog):
             'command.moderation.blacklist.user.serverban.description',
         ),
     )
+    @app_commands.describe(
+        user=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user',
+        ),
+        user_id=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user_id',
+        ),
+    )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
     @app_commands.checks.bot_has_permissions(kick_members=True)
     async def add_user_item(
         self,
         interaction: Interaction,
-        user: Member,
+        user: User | None = None,
+        user_id: str | None = None,
         until: app_commands.Timestamp | None = None,
         reason: str | None = None,
     ) -> None:
@@ -944,9 +976,20 @@ class ModerationCog(commands.Cog):
             )
             return
 
+        target_id = self._parse_user_target(user, user_id)
+        if target_id is None:
+            await interaction.response.send_message(
+                (
+                    'Provide exactly one of user or user_id. '
+                    'The ID must be a valid Discord user ID.'
+                ),
+                ephemeral=True,
+            )
+            return
+
         await self._add_user_restriction(
             interaction,
-            user,
+            target_id,
             scope=interaction.guild.id,
             command_name='serverban',
             until=until,
@@ -959,20 +1002,38 @@ class ModerationCog(commands.Cog):
             'command.moderation.blacklist.user.globalban.description',
         ),
     )
+    @app_commands.describe(
+        user=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user',
+        ),
+        user_id=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user_id',
+        ),
+    )
     @app_commands.guild_only()
-    @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.checks.bot_has_permissions(kick_members=True)
     @is_bot_owner()
     async def global_ban(
         self,
         interaction: Interaction,
-        user: User,
+        user: User | None = None,
+        user_id: str | None = None,
         until: app_commands.Timestamp | None = None,
         reason: str | None = None,
     ) -> None:
+        target_id = self._parse_user_target(user, user_id)
+        if target_id is None:
+            await interaction.response.send_message(
+                (
+                    'Provide exactly one of user or user_id. '
+                    'The ID must be a valid Discord user ID.'
+                ),
+                ephemeral=True,
+            )
+            return
+
         await self._add_user_restriction(
             interaction,
-            user,
+            target_id,
             scope=-1,
             command_name='globalban',
             until=until,
@@ -985,20 +1046,38 @@ class ModerationCog(commands.Cog):
             'command.moderation.blacklist.user.botban.description',
         ),
     )
+    @app_commands.describe(
+        user=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user',
+        ),
+        user_id=app_commands.locale_str(
+            'command.moderation.blacklist.user.parameters.user_id',
+        ),
+    )
     @app_commands.guild_only()
-    @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.checks.bot_has_permissions(kick_members=True)
     @is_bot_owner()
     async def bot_ban(
         self,
         interaction: Interaction,
-        user: User,
+        user: User | None = None,
+        user_id: str | None = None,
         until: app_commands.Timestamp | None = None,
         reason: str | None = None,
     ) -> None:
+        target_id = self._parse_user_target(user, user_id)
+        if target_id is None:
+            await interaction.response.send_message(
+                (
+                    'Provide exactly one of user or user_id. '
+                    'The ID must be a valid Discord user ID.'
+                ),
+                ephemeral=True,
+            )
+            return
+
         await self._add_user_restriction(
             interaction,
-            user,
+            target_id,
             scope=-2,
             command_name='botban',
             until=until,

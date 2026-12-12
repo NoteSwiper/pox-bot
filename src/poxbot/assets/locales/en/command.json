@@ -1100,6 +1100,10 @@
             },
             "user": {
                 "description": "A moderation sub-command dedicated to user! :3",
+                "parameters": {
+                    "user": "Select a Discord user.",
+                    "user_id": "Enter a Discord user ID or mention."
+                },
                 "serverban": {
                     "description": "Restrict a user from rejoining this server.",
                     "texts": {
@@ -1110,7 +1114,7 @@
                     }
                 },
                 "globalban": {
-                    "description": "Restrict a user across all servers managed by this bot.",
+                    "description": "Restrict a user from global chat across all servers managed by this bot.",
                     "texts": {
                         "already_passed": "The expiry time must be in the future.",
                         "already_banned": "That user already has an active restriction in this scope.",
