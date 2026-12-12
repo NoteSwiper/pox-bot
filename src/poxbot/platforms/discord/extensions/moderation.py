@@ -60,7 +60,7 @@ class ModerationCog(commands.Cog):
             return None
 
         target_id = int(match.group(1) or match.group(2))
-        return target_id if target_id < 1 << 64 else None
+        return target_id if 0 < target_id < 1 << 64 else None
 
     async def _add_user_restriction(
         self,
