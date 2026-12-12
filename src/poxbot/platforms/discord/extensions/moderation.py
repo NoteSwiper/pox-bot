@@ -52,7 +52,10 @@ class ModerationCog(commands.Cog):
         if user_id is None:
             return None
 
-        match = re.fullmatch(r'(?:<@!?(\d{17,20})>|(\d{17,20}))', user_id.strip())
+        match = re.fullmatch(
+            r'(?:<@!?([0-9]{17,20})>|([0-9]{17,20}))',
+            user_id.strip(),
+        )
         if match is None:
             return None
 
@@ -997,7 +1000,6 @@ class ModerationCog(commands.Cog):
         user_id='Enter a Discord user ID or mention.',
     )
     @app_commands.guild_only()
-    @app_commands.checks.has_permissions(ban_members=True)
     @is_bot_owner()
     async def global_ban(
         self,
@@ -1035,7 +1037,6 @@ class ModerationCog(commands.Cog):
         user_id='Enter a Discord user ID or mention.',
     )
     @app_commands.guild_only()
-    @app_commands.checks.has_permissions(ban_members=True)
     @is_bot_owner()
     async def bot_ban(
         self,
