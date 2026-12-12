@@ -5,7 +5,7 @@ from poxbot.platforms.discord.extensions.global_chat import (
     CENSORED_SERVER_NAME,
     CENSORED_USER_NAME,
     EmojiSpamTracker,
-    _escape_broadcast_mentions,
+    escape_broadcast_mentions,
 )
 
 
@@ -121,4 +121,4 @@ def test_broadcast_mentions_are_escaped_case_insensitively(
     content: str,
     expected: str,
 ):
-    assert _escape_broadcast_mentions(content) == expected
+    assert escape_broadcast_mentions(content) == expected
