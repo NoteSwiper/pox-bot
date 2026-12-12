@@ -40,6 +40,7 @@ _INVITE_PATTERN = re.compile(
 
 _BROADCAST_MENTION_PATTERN = re.compile(r'@(?:everyone|here)\b')
 
+
 class GlobalChatModerator:
     def __init__(
         self,
