@@ -38,6 +38,8 @@ _INVITE_PATTERN = re.compile(
 )
 
 
+_BROADCAST_MENTION_PATTERN = re.compile(r'@(?:everyone|here)\b')
+
 class GlobalChatModerator:
     def __init__(
         self,
@@ -56,6 +58,14 @@ class GlobalChatModerator:
     def moderate_text(self, text: str) -> ModerationResult:
         normalized = normalize_text(text)
         evidence: list[ModerationEvidence] = []
+
+        if _BROADCAST_MENTION_PATTERN.search(normalized):
+            evidence.append(
+                ModerationEvidence(
+                    reason_code=ModerationReason.MASS_MENTION,
+                    description='Mass mentions are not allowed in global chat',
+                ),
+            )
 
         if _INVITE_PATTERN.search(normalized):
             evidence.append(
