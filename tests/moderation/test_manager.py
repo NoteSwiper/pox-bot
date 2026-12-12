@@ -192,6 +192,24 @@ def test_discord_invite_is_blocked():
     assert result.reason_codes == ('discord_invite',)
 
 
+@pytest.mark.parametrize(
+    'message',
+    [
+        '@everyone please read this',
+        '@here please read this',
+        '@everyone-and-nuke-and-many-shit',
+        '@EVERYONE-and-RAID',
+        '@\u200beveryone please read this',
+        '@h\u200bere please read this',
+    ],
+)
+def test_mass_mentions_are_blocked_after_normalization(message: str):
+    result = _moderator().moderate_text(message)
+
+    assert result.action == ModerationAction.BLOCK
+    assert result.reason_codes == ('mass_mention',)
+
+
 def test_exact_image_hash_blocks_confirmed_indicator():
     image_data = _image_bytes()
     image_hash = hashlib.sha256(image_data).hexdigest()

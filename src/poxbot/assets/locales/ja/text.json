@@ -326,6 +326,7 @@
                 "indicator_match": "既知のモデレーション指標に一致しました",
                 "ip_logger": "IP アドレスを記録するリンクが検出されました",
                 "local_domain": "サーバーでブロックされているリンクが検出されました",
+                "mass_mention": "@everyone や @here などの全体メンションは許可されていません",
                 "profanity": "不適切な言葉は許可されていません",
                 "unknown": "ブロック対象のリンクが検出されました",
                 "url_shorteners": "ブロック対象の URL 短縮サービスが検出されました"

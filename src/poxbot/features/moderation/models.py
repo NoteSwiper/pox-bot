@@ -124,6 +124,7 @@ class ModerationAction(StrEnum):
 class ModerationReason(StrEnum):
     PROFANITY = 'profanity'
     DISCORD_INVITE = 'discord_invite'
+    MASS_MENTION = 'mass_mention'
     ATTACHMENT_SIZE_LIMIT = 'attachment_size_limit'
     IMAGE_DECODE_FAILED = 'image_decode_failed'
     IMAGE_NOT_SUPPORTED = 'image_not_supported'

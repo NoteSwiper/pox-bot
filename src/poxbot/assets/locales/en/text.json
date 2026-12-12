@@ -327,6 +327,7 @@
                 "indicator_match": "A known moderation indicator matched",
                 "ip_logger": "An IP-logging link was detected",
                 "local_domain": "A locally blocked link was detected",
+                "mass_mention": "Mass mentions such as @everyone and @here are not allowed",
                 "profanity": "Profanity is not allowed",
                 "unknown": "A blocked link was detected",
                 "url_shorteners": "A blocked URL shortener was detected"
