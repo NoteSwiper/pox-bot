@@ -106,7 +106,6 @@ def test_display_names_strip_emojis_normalize_spacing_and_obey_length_limits():
     )
 
 
-
 @pytest.mark.parametrize(
     ('content', 'expected'),
     [
