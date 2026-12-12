@@ -107,7 +107,7 @@ class ModerationCog(commands.Cog):
 
         now_timestamp = now.timestamp()
         expires_at = until.timestamp() if until is not None else None
-        target_id = user.id if isinstance(user, User) else user
+        target_id = user.id if isinstance(user, (User, Member)) else user
         target_value = str(target_id)
 
         entries = await database.get_moderation_entries(
