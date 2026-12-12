@@ -171,6 +171,15 @@ def _censor_display_name(
     )
 
 
+def escape_broadcast_mentions(content: str) -> str:
+    return re.sub(
+        r'@(everyone|here)\b',
+        lambda match: f'@\u200b{match.group(1)}',
+        content,
+        flags=re.IGNORECASE,
+    )
+
+
 class EmojiSpamTracker:
     def __init__(self):
         self._messages: dict[
@@ -950,10 +959,7 @@ class GlobalChatCog(commands.Cog):
             self.bot.resources.profanity_filter.is_profane,
         )
 
-        description_text = original.content.replace(
-            '@everyone',
-            '@\u200beveryone',
-        ).replace('@here', '@\u200bhere')
+        description_text = escape_broadcast_mentions(original.content)
 
         content_text = await self.censor_urls(description_text)
 
@@ -1094,11 +1100,7 @@ class GlobalChatCog(commands.Cog):
                             bot_kwargs = {
                                 'embed': embed,
                                 'silent': global_feat.silent,
-                                'allowed_mentions': (
-                                    AllowedMentions.none()
-                                    if global_feat.silent
-                                    else None
-                                ),
+                                'allowed_mentions': AllowedMentions.none(),
                                 'reference': channel.get_partial_message(
                                     reply_message_id,
                                 ),
@@ -1131,11 +1133,7 @@ class GlobalChatCog(commands.Cog):
                                 'wait': True,
                                 'content': content_text,
                                 'silent': global_feat.silent,
-                                'allowed_mentions': (
-                                    AllowedMentions.none()
-                                    if global_feat.silent
-                                    else None
-                                ),
+                                'allowed_mentions': AllowedMentions.none(),
                             }
                             if files:
                                 webhook_kwargs['files'] = files
@@ -1148,11 +1146,7 @@ class GlobalChatCog(commands.Cog):
                             bot_kwargs = {
                                 'embed': embed,
                                 'silent': global_feat.silent,
-                                'allowed_mentions': (
-                                    AllowedMentions.none()
-                                    if global_feat.silent
-                                    else None
-                                ),
+                                'allowed_mentions': AllowedMentions.none(),
                             }
                             if files:
                                 bot_kwargs['files'] = files
