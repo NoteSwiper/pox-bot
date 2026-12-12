@@ -979,7 +979,10 @@ class ModerationCog(commands.Cog):
         target_id = self._parse_user_target(user, user_id)
         if target_id is None:
             await interaction.response.send_message(
-                'Provide exactly one of user or user_id. The ID must be a valid Discord user ID.',
+                (
+                    'Provide exactly one of user or user_id. '
+                    'The ID must be a valid Discord user ID.'
+                ),
                 ephemeral=True,
             )
             return
@@ -1020,7 +1023,10 @@ class ModerationCog(commands.Cog):
         target_id = self._parse_user_target(user, user_id)
         if target_id is None:
             await interaction.response.send_message(
-                'Provide exactly one of user or user_id. The ID must be a valid Discord user ID.',
+                (
+                    'Provide exactly one of user or user_id. '
+                    'The ID must be a valid Discord user ID.'
+                ),
                 ephemeral=True,
             )
             return
@@ -1061,7 +1067,10 @@ class ModerationCog(commands.Cog):
         target_id = self._parse_user_target(user, user_id)
         if target_id is None:
             await interaction.response.send_message(
-                'Provide exactly one of user or user_id. The ID must be a valid Discord user ID.',
+                (
+                    'Provide exactly one of user or user_id. '
+                    'The ID must be a valid Discord user ID.'
+                ),
                 ephemeral=True,
             )
             return
