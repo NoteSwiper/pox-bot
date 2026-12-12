@@ -998,7 +998,6 @@ class ModerationCog(commands.Cog):
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.checks.bot_has_permissions(kick_members=True)
     @is_bot_owner()
     async def global_ban(
         self,
@@ -1037,7 +1036,6 @@ class ModerationCog(commands.Cog):
     )
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.checks.bot_has_permissions(kick_members=True)
     @is_bot_owner()
     async def bot_ban(
         self,
