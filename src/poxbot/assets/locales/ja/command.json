@@ -1100,6 +1100,10 @@
             },
             "user": {
                 "description": "ユーザー専用の管理用コマンドだよ！ :3",
+                "parameters": {
+                    "user": "Discordユーザーを選択します。",
+                    "user_id": "DiscordユーザーIDまたはメンションを入力します。"
+                },
                 "serverban": {
                     "description": "このサーバーへの再参加を禁止します。",
                     "texts": {
@@ -1110,7 +1114,7 @@
                     }
                 },
                 "globalban": {
-                    "description": "このボットが管理するすべてのサーバーでユーザーを制限します。",
+                    "description": "このボットが管理するすべてのサーバーのグローバルチャットでユーザーを制限します。",
                     "texts": {
                         "already_passed": "期限は未来の日時にしてください。",
                         "already_banned": "このユーザーには、この範囲ですでに有効な制限があります。",
