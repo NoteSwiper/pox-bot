@@ -4,6 +4,7 @@ import logging
 from importlib.metadata import version
 
 from .bootstrap import Bootstrap
+from .infrastructure.logger import shutdown_logging
 
 __version__ = version('pox-bot')
 
@@ -29,18 +30,22 @@ async def main(bootstrap: Bootstrap):
 
             async with bot:
                 try:
-                    bot.context.logger.info('Starting bot...')
+                    bot.context.logger.info(
+                        'Attempting to start the bot process...',
+                    )
                     await bot.start(bootstrap.token)
                 except Exception:
                     bot.context.logger.exception(
-                        'Exception occured while running the bot',
+                        'Exception raised while running the bot loop.',
                     )
                     break
 
             if not bot.should_restart:
                 break
 
-            bot.context.logger.info('Bot instance will restart in 5 seconds...')
+            bot.context.logger.info(
+                'The bot instance will going to restart in 5 seconds...',
+            )
             await asyncio.sleep(5)
     finally:
         try:
@@ -50,7 +55,7 @@ async def main(bootstrap: Bootstrap):
                 await web_server_task
         except Exception:
             context.logger.exception(
-                'Web API server failed during shutdown.',
+                'Exception raised while trying to shutdown Web API.',
             )
 
         if dashboard_task is not None and dashboard is not None:
@@ -77,4 +82,6 @@ def run(namespace: object | None = None):
             logging.getLogger(__name__).exception('Uncaught exception!')
     finally:
         if bootstrap._context is not None:
-            bootstrap.context.logger.info('Bot has been closed.')
+            bootstrap.context.logger.info('The bot process has been closed.')
+
+        shutdown_logging()

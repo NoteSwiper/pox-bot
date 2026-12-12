@@ -15,6 +15,7 @@ from discord import (
     InteractionType,
     Message,
     MissingApplicationID,
+    NotFound,
     StageChannel,
     TextChannel,
     Thread,
@@ -215,9 +216,20 @@ class PoxBot(commands.AutoShardedBot):
 
     async def try_return_error(self, interaction: Interaction, **kwargs):
         """Send a message with detection of response if already respond."""
-        if interaction.response.is_done():
-            return await interaction.followup.send(**kwargs)
-        return await interaction.response.send_message(**kwargs)
+        try:
+            if interaction.response.is_done():
+                return await interaction.followup.send(**kwargs)
+
+            return await interaction.response.send_message(**kwargs)
+        except NotFound:
+            self.logger.debug(
+                "Interaction %s expired before an error response could be sent.",
+                interaction.id,
+            )
+        except HTTPException:
+            self.logger.exception(
+                "Failed to send interaction error response.",
+            )
 
     async def load_extensions(self) -> None:
         """Loads all extensions using ExtensionManager."""
