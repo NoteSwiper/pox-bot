@@ -5,6 +5,7 @@ from poxbot.platforms.discord.extensions.global_chat import (
     CENSORED_SERVER_NAME,
     CENSORED_USER_NAME,
     EmojiSpamTracker,
+    _escape_broadcast_mentions,
 )
 
 
@@ -103,3 +104,22 @@ def test_display_names_strip_emojis_normalize_spacing_and_obey_length_limits():
         global_chat._censor_display_name('N******', lambda _: False)
         == CENSORED_USER_NAME
     )
+
+
+
+@pytest.mark.parametrize(
+    ('content', 'expected'),
+    [
+        ('@everyone ping', '@\u200beveryone ping'),
+        ('@here ping', '@\u200bhere ping'),
+        ('@EVERYONE ping', '@\u200bEVERYONE ping'),
+        ('@HeRe ping', '@\u200bHeRe ping'),
+        ('@everyoneish', '@everyoneish'),
+        ('ordinary message', 'ordinary message'),
+    ],
+)
+def test_broadcast_mentions_are_escaped_case_insensitively(
+    content: str,
+    expected: str,
+):
+    assert _escape_broadcast_mentions(content) == expected
