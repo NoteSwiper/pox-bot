@@ -1,11 +1,13 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Callable
+from copy import deepcopy
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypeVar
 
 import orjson
 from sqlalchemy import bindparam, delete, func, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -252,23 +254,43 @@ class GuildSettingsDatabase(BaseDatabase):
         session.add(entry)
 
     async def get_config(self, guild_id: int) -> GuildConfigV2:
-        async with self.async_session() as session, session.begin():
-            result = await session.get(GuildSettings, guild_id)
-            return result.config if result else GuildConfigV2()
+        async with self._config_locks[guild_id]:
+            cached = self._cache.get(guild_id)
+
+            if cached is not None:
+                return deepcopy(cached)
+
+            async with self.async_session() as session:
+                result = await session.get(GuildSettings, guild_id)
+
+            config = deepcopy(result.config) if result else GuildConfigV2()
+
+            self._cache.set(guild_id, deepcopy(config))
+
+            return config
 
     async def update_config(self, guild_id: int, config: GuildConfigV2):
-        async with self.async_session() as session, session.begin():
-            db_record = await session.get(GuildSettings, guild_id)
+        async with self._config_locks[guild_id]:
+            config_copy = deepcopy(config)
 
-            if db_record:
-                db_record.config = config
+            async with self.async_session() as session, session.begin():
+                db_record = await session.get(
+                    GuildSettings,
+                    guild_id,
+                    with_for_update=True,
+                )
 
-                flag_modified(db_record, 'config')
-            else:
-                db_record = GuildSettings(guild_id=guild_id, config=config)
-                session.add(db_record)
+                if db_record:
+                    db_record.config = config_copy
+                    flag_modified(db_record, 'config')
+                else:
+                    db_record = GuildSettings(
+                        guild_id=guild_id,
+                        config=config_copy,
+                    )
+                    session.add(db_record)
 
-        self._cache.set(guild_id, config)
+            self._cache.set(guild_id, deepcopy(config_copy))
 
     @staticmethod
     def _moderation_cache_key(item_type: str, scopes: tuple[int, ...]) -> str:
@@ -392,18 +414,21 @@ class GuildSettingsDatabase(BaseDatabase):
         message_fingerprint: str,
     ) -> None:
         async with self.async_session() as session, session.begin():
-            if await session.get(GlobalChatModerationCase, message_id):
+            try:
+                async with session.begin_nested():
+                    session.add(
+                        GlobalChatModerationCase(
+                            message_id=message_id,
+                            guild_id=guild_id,
+                            channel_id=channel_id,
+                            author_id=author_id,
+                            reason_codes=reason_codes,
+                            message_fingerprint=message_fingerprint,
+                        ),
+                    )
+                    await session.flush()
+            except IntegrityError:
                 return
-            session.add(
-                GlobalChatModerationCase(
-                    message_id=message_id,
-                    guild_id=guild_id,
-                    channel_id=channel_id,
-                    author_id=author_id,
-                    reason_codes=reason_codes,
-                    message_fingerprint=message_fingerprint,
-                ),
-            )
 
     async def get_pending_global_chat_moderation_cases(
         self,
@@ -565,7 +590,7 @@ class GuildSettingsDatabase(BaseDatabase):
                     == 1,
                 )
 
-            stmt = stmt.limit(1)
+            stmt = stmt.order_by(func.random()).limit(1)
             result = await session.execute(stmt)
             return result.scalar_one_or_none()
 
