@@ -15,6 +15,7 @@ from discord import (
     Color,
     Embed,
     Forbidden,
+    Guild,
     HTTPException,
     Interaction,
     Member,
@@ -75,6 +76,7 @@ REPEATED_EMOJI_MESSAGE_LIMIT = 5
 EMOJI_SPAM_HISTORY_CLEANUP_SECONDS = 60
 CENSORED_SERVER_NAME = '[Censored Server]'
 CENSORED_USER_NAME = '[Censored User]'
+GLOBAL_CHAT_DISPATCH_CONCURRENCY = 5
 
 _SERVER_NAME_ABUSE_RE = re.compile(
     r'(?<![a-z0-9])(?:'
@@ -604,7 +606,8 @@ class GlobalChatCog(commands.Cog):
                 ext = tldextract.extract(url)
 
                 hostname = (
-                    '.'.join(
+                    '.'
+                    .join(
                         part for part in (ext.subdomain, ext.domain, ext.suffix) if part
                     )
                     .casefold()
@@ -627,12 +630,10 @@ class GlobalChatCog(commands.Cog):
                         (x for x in self.blacklisted_domains if x == dummy_item), None
                     )
                     if actual_item:
-                        reason_names = ', '.join(
-                            [
-                                (r[0] if isinstance(r, tuple) else r).value
-                                for r in actual_item.reasons
-                            ]
-                        )
+                        reason_names = ', '.join([
+                            (r[0] if isinstance(r, tuple) else r).value
+                            for r in actual_item.reasons
+                        ])
                         censor_replacement = f'[URL Blocked: {reason_names}]'
                         self.logger.warning('Blocked %s; %s', domain, reason_names)
                     else:
@@ -861,6 +862,173 @@ class GlobalChatCog(commands.Cog):
             json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')).encode(),
         ).hexdigest()
 
+    async def _dispatch_to_guild(
+        self,
+        guild: Guild,
+        original: Message,
+        *,
+        embed: Embed,
+        content_text: str,
+        safe_display_name: str,
+        server_name: str,
+        reply_replicas: dict[int, tuple[int, int]],
+    ) -> None:
+        database = self.bot.database.guild
+        config = await database.get_config(guild.id) if database else None
+
+        if config is None:
+            return
+
+        global_feat = config.global_chat
+        if not global_feat.enabled or not global_feat.channel_id:
+            return
+
+        channel = guild.get_channel(global_feat.channel_id)
+        if not isinstance(channel, TextChannel):
+            return
+
+        files = []
+        for attachment in original.attachments:
+            if not attachment.content_type:
+                continue
+
+            if not attachment.content_type.startswith(
+                ('image', 'video', 'audio'),
+            ):
+                continue
+
+            try:
+                files.append(
+                    await attachment.to_file(
+                        spoiler=attachment.is_spoiler(),
+                    ),
+                )
+            except (HTTPException, Forbidden, NotFound):
+                continue
+
+        sent_message: Message | None = None
+
+        try:
+            permissions = channel.permissions_for(guild.me)
+            reply_replica = reply_replicas.get(guild.id)
+            reply_message_id = (
+                reply_replica[1]
+                if reply_replica is not None and reply_replica[0] == channel.id
+                else None
+            )
+
+            if (
+                reply_message_id is not None
+                and permissions.send_messages
+                and permissions.read_message_history
+            ):
+                bot_kwargs = {
+                    'embed': embed,
+                    'silent': global_feat.silent,
+                    'allowed_mentions': AllowedMentions.none(),
+                    'reference': channel.get_partial_message(reply_message_id),
+                    'mention_author': False,
+                }
+
+                if files:
+                    bot_kwargs['files'] = files
+
+                sent_message = await channel.send(**bot_kwargs)
+            elif global_feat.message_delivery_type == GlobalChatDeliveryType.webhook:
+                if not (permissions.send_messages and permissions.manage_webhooks):
+                    return
+
+                webhook = await self._get_or_create_webhook(channel)
+                if not webhook:
+                    return
+
+                webhook_kwargs = {
+                    'username': f'{safe_display_name} ({server_name})'[:80],
+                    'avatar_url': original.author.display_avatar.url,
+                    'wait': True,
+                    'content': content_text,
+                    'silent': global_feat.silent,
+                    'allowed_mentions': AllowedMentions.none(),
+                }
+
+                if files:
+                    webhook_kwargs['files'] = files
+
+                sent_message = await webhook.send(**webhook_kwargs)
+            else:
+                if not permissions.send_messages:
+                    return
+
+                bot_kwargs = {
+                    'embed': embed,
+                    'silent': global_feat.silent,
+                    'allowed_mentions': AllowedMentions.none(),
+                }
+
+                if files:
+                    bot_kwargs['files'] = files
+
+                sent_message = await channel.send(**bot_kwargs)
+
+            if sent_message is not None and database:
+                await database.save_global_chat_message_reference(
+                    origin_message_id=original.id,
+                    replica_message_id=sent_message.id,
+                    replica_guild_id=guild.id,
+                    replica_channel_id=channel.id,
+                )
+        except NotFound:
+            self.webhook_cache.pop(channel.id, None)
+            await self._send_audit_log(
+                guild.id,
+                title='Global-chat relay failed',
+                description='The destination channel or webhook was not found.',
+                color=Color.red(),
+                fields={
+                    'Origin guild ID': str(original.guild.id)
+                    if original.guild
+                    else 'Unknown',
+                    'Origin message ID': str(original.id),
+                },
+            )
+        except Forbidden:
+            await self._send_audit_log(
+                guild.id,
+                title='Global-chat relay failed',
+                description='The bot lacks permission to relay this message.',
+                color=Color.red(),
+                fields={
+                    'Origin message ID': str(original.id),
+                },
+            )
+            self._record_counter(
+                name='bot_global_chat_broadcast_errors_total',
+                description=(
+                    'Total number of API errors encountered while relaying messages'
+                ),
+                labels={'error_type': 'forbidden'},
+            )
+        except HTTPException as error:
+            await self._send_audit_log(
+                guild.id,
+                title='Global-chat relay failed',
+                description=f'Discord returned HTTP status {error.status}.',
+                color=Color.red(),
+                fields={
+                    'Origin guild ID': str(original.guild.id)
+                    if original.guild
+                    else 'Unknown',
+                    'Origin message ID': str(original.id),
+                },
+            )
+            self._record_counter(
+                name='bot_global_chat_broadcast_errors_total',
+                description=(
+                    'Total number of API errors encounteredwhile relaying messages'
+                ),
+                labels={'error_type': f'http_{error.status}'},
+            )
+
     async def broadcast_global_message(
         self,
         original: Message,
@@ -895,7 +1063,6 @@ class GlobalChatCog(commands.Cog):
                             'Total count of messages sent to the global chat system'
                         ),
                         labels={
-                            'guild_id': str(original_guild.id),
                             'status': 'filtered',
                         },
                     )
@@ -1001,14 +1168,6 @@ class GlobalChatCog(commands.Cog):
                     )
                 })'
 
-        image_urls = []
-        for attachment in original.attachments:
-            if not attachment.content_type:
-                continue
-            if not attachment.content_type.startswith(('image', 'video')):
-                continue
-            image_urls.append(attachment.url)
-
         database = self.bot.database.guild
         reply_replicas: dict[int, tuple[int, int]] = {}
         reference = original.reference
@@ -1036,189 +1195,43 @@ class GlobalChatCog(commands.Cog):
         self._record_counter(
             name='bot_global_chat_messages_total',
             description='Total count of messages sent to the global chat system',
-            labels={'guild_id': str(original_guild.id), 'status': 'broadcasted'},
+            labels={'status': 'broadcasted'},
         )
 
         async def _dispatch_broadcast():
-            for guild in self.bot.guilds:
-                if guild.id == original_guild.id:
-                    continue
+            guilds = [
+                guild for guild in self.bot.guilds if guild.id != original_guild.id
+            ]
+            guild_iterator = iter(guilds)
+            semaphore = asyncio.Semaphore(GLOBAL_CHAT_DISPATCH_CONCURRENCY)
 
-                config = (
-                    await self.bot.database.guild.get_config(guild.id)
-                    if self.bot.database.guild
-                    else None
-                )
-                if not config:
-                    continue
-
-                global_feat = config.global_chat
-
-                if global_feat.enabled and global_feat.channel_id:
-                    channel = guild.get_channel(global_feat.channel_id)
-                    if not channel or not isinstance(channel, TextChannel):
-                        continue
-
-                    files = []
-                    for attachment in original.attachments:
-                        if not attachment.content_type:
-                            continue
-                        if not attachment.content_type.startswith(
-                            (
-                                'image',
-                                'video',
-                                'audio',
-                            )
-                        ):
-                            continue
-
+            async def worker() -> None:
+                while (guild := next(guild_iterator, None)) is not None:
+                    async with semaphore:
                         try:
-                            files.append(
-                                await attachment.to_file(
-                                    spoiler=attachment.is_spoiler(),
-                                ),
+                            await self._dispatch_to_guild(
+                                guild,
+                                original,
+                                embed=embed,
+                                content_text=content_text,
+                                safe_display_name=safe_display_name,
+                                server_name=server_name,
+                                reply_replicas=reply_replicas,
                             )
-                        except (HTTPException, Forbidden, NotFound):
-                            continue
-
-                    sent_message: Message | None = None
-                    try:
-                        permissions = channel.permissions_for(guild.me)
-                        reply_replica = reply_replicas.get(guild.id)
-                        reply_message_id = (
-                            reply_replica[1]
-                            if reply_replica is not None
-                            and reply_replica[0] == channel.id
-                            else None
-                        )
-
-                        if (
-                            reply_message_id is not None
-                            and permissions.send_messages
-                            and permissions.read_message_history
-                        ):
-                            bot_kwargs = {
-                                'embed': embed,
-                                'silent': global_feat.silent,
-                                'allowed_mentions': AllowedMentions.none(),
-                                'reference': channel.get_partial_message(
-                                    reply_message_id,
-                                ),
-                                'mention_author': False,
-                            }
-                            if files:
-                                bot_kwargs['files'] = files
-
-                            sent_message = await channel.send(**bot_kwargs)
-
-                        elif (
-                            global_feat.message_delivery_type
-                            == GlobalChatDeliveryType.webhook
-                        ):
-                            if not (
-                                permissions.send_messages
-                                and permissions.manage_webhooks
-                            ):
-                                continue
-
-                            webhook = await self._get_or_create_webhook(channel)
-                            if not webhook:
-                                continue
-
-                            webhook_kwargs = {
-                                'username': (
-                                    f'{safe_display_name} ({server_name})'[:80]
-                                ),
-                                'avatar_url': original.author.display_avatar.url,
-                                'wait': True,
-                                'content': content_text,
-                                'silent': global_feat.silent,
-                                'allowed_mentions': AllowedMentions.none(),
-                            }
-                            if files:
-                                webhook_kwargs['files'] = files
-
-                            sent_message = await webhook.send(**webhook_kwargs)
-                        else:
-                            if not permissions.send_messages:
-                                continue
-
-                            bot_kwargs = {
-                                'embed': embed,
-                                'silent': global_feat.silent,
-                                'allowed_mentions': AllowedMentions.none(),
-                            }
-                            if files:
-                                bot_kwargs['files'] = files
-
-                            sent_message = await channel.send(**bot_kwargs)
-
-                        if sent_message is not None and database:
-                            await database.save_global_chat_message_reference(
-                                origin_message_id=original.id,
-                                replica_message_id=sent_message.id,
-                                replica_guild_id=guild.id,
-                                replica_channel_id=channel.id,
+                        except Exception:
+                            self.logger.exception(
+                                'Failed to broadcast message %s to guild %s',
+                                original.id,
+                                guild.id,
                             )
-                    except NotFound:
-                        self.webhook_cache.pop(channel.id, None)
-                        await self._send_audit_log(
-                            guild.id,
-                            title='Global-chat relay failed',
-                            description=(
-                                'The destination channel or webhook was not found.'
-                            ),
-                            color=Color.red(),
-                            fields={
-                                'Origin guild ID': str(original_guild.id),
-                                'Origin message ID': str(original.id),
-                            },
-                        )
-                    except Forbidden:
-                        await self._send_audit_log(
-                            guild.id,
-                            title='Global-chat relay failed',
-                            description=(
-                                'The bot lacks permission to relay this message.'
-                            ),
-                            color=Color.red(),
-                            fields={
-                                'Origin message ID': str(original.id),
-                            },
-                        )
-                        self._record_counter(
-                            name='bot_global_chat_broadcast_errors_total',
-                            description=(
-                                'Total number of API errors encountered'
-                                'while relaying messages'
-                            ),
-                            labels={
-                                'error_type': 'forbidden',
-                                'target_guild': str(guild.id),
-                            },
-                        )
-                    except HTTPException as e:
-                        await self._send_audit_log(
-                            guild.id,
-                            title='Global-chat relay failed',
-                            description=f'Discord returned HTTP status {e.status}.',
-                            color=Color.red(),
-                            fields={
-                                'Origin guild ID': str(original_guild.id),
-                                'Origin message ID': str(original.id),
-                            },
-                        )
-                        self._record_counter(
-                            name='bot_global_chat_broadcast_errors_total',
-                            description=(
-                                'Total number of API errors encountered'
-                                'while relaying messages'
-                            ),
-                            labels={
-                                'error_type': f'http_{e.status}',
-                                'target_guild': str(guild.id),
-                            },
-                        )
+
+            worker_count = min(
+                GLOBAL_CHAT_DISPATCH_CONCURRENCY,
+                len(guilds),
+            )
+            await asyncio.gather(
+                *(worker() for _ in range(worker_count)),
+            )
 
         if self.bot.metrics:
             async with self.bot.metrics.span_async(
@@ -1239,7 +1252,6 @@ class GlobalChatCog(commands.Cog):
                     'to all connected guilds in seconds'
                 ),
                 value=broadcast_duration,
-                labels={'origin_guild': str(original.guild.id)},
             )
 
     group = app_commands.Group(
