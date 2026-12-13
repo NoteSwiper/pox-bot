@@ -57,9 +57,6 @@ class OpenTelemetryMetrics(commands.Cog):
         cmd_name = (
             interaction.command.qualified_name if interaction.command else 'unknown'
         )
-        guild_name = (
-            getattr(interaction.guild, 'name', 'DM') if interaction.guild else 'DM'
-        )
 
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
@@ -67,9 +64,7 @@ class OpenTelemetryMetrics(commands.Cog):
                 description='Total count of error thrown in application commands.',
                 amount=1,
                 labels={
-                    'command_name': cmd_name,
-                    'server': str(interaction.guild.id if interaction.guild else 'DM'),
-                    'guild_name': guild_name,
+                    'command': cmd_name,
                     'status': 'error',
                     'error_type': full_error_string,
                 },
@@ -83,20 +78,14 @@ class OpenTelemetryMetrics(commands.Cog):
         interaction.extras['start_time'] = start_time
 
         interaction_type_str = interaction.type.name
-        cmd_name = (
-            interaction.command.qualified_name if interaction.command else 'unknown'
-        )
-        if interaction.type in (
-            InteractionType.component,
-            InteractionType.modal_submit,
-        ):
-            cmd_name = (
-                interaction.data.get('custom_id', 'unknown_component')
-                if interaction.data
-                else 'unknown_component'
+
+        command_label = (
+            interaction.command.qualified_name
+            if (
+                interaction.type == InteractionType.application_command
+                and interaction.command
             )
-        guild_name = (
-            getattr(interaction.guild, 'name', 'DM') if interaction.guild else 'DM'
+            else interaction_type_str
         )
 
         if self.bot.metrics:
@@ -106,9 +95,7 @@ class OpenTelemetryMetrics(commands.Cog):
                 amount=1,
                 labels={
                     'type': interaction_type_str,
-                    'command_or_id': cmd_name,
-                    'guild': str(interaction.guild_id or 'DM'),
-                    'guild_name': guild_name,
+                    'command': command_label,
                 },
             )
 
@@ -131,9 +118,7 @@ class OpenTelemetryMetrics(commands.Cog):
                     value=duration,
                     labels={
                         'type': interaction_type_str,
-                        'command_or_id': cmd_name,
-                        'guild': str(interaction.guild_id or 'DM'),
-                        'guild_name': guild_name,
+                        'command': command_label,
                     },
                 )
 
@@ -145,9 +130,6 @@ class OpenTelemetryMetrics(commands.Cog):
         start = interaction.extras.pop('start_time', None)
         if start:
             duration = perf_counter() - start
-            guild_name = (
-                getattr(interaction.guild, 'name', 'DM') if interaction.guild else 'DM'
-            )
 
             if self.bot.metrics:
                 self.bot.metrics.record_histogram(
@@ -158,8 +140,6 @@ class OpenTelemetryMetrics(commands.Cog):
                     value=duration,
                     labels={
                         'command': command.qualified_name,
-                        'guild': str(interaction.guild_id or 'DM'),
-                        'guild_name': guild_name,
                         'status': 'success',
                     },
                 )
@@ -172,9 +152,7 @@ class OpenTelemetryMetrics(commands.Cog):
                     value=duration,
                     labels={
                         'type': 'application_command',
-                        'command_or_id': command.qualified_name,
-                        'guild': str(interaction.guild_id or 'DM'),
-                        'guild_name': guild_name,
+                        'command': command.qualified_name,
                     },
                 )
 
@@ -183,16 +161,13 @@ class OpenTelemetryMetrics(commands.Cog):
         if message.author.bot:
             return
 
-        guild_name = getattr(message.guild, 'name', 'DM') if message.guild else 'DM'
-
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
                 name='bot_message_events_total',
                 description='Total count of messages sent in every servers.',
                 amount=1,
                 labels={
-                    'server': str(message.guild.id) if message.guild else 'DM',
-                    'guild_name': guild_name,
+                    'source': 'guild' if message.guild else 'dm',
                 },
             )
 
@@ -288,35 +263,26 @@ class OpenTelemetryMetrics(commands.Cog):
                     continue
 
                 if key.startswith('messages:'):
-                    guild_id_str = key.split(':')[1]
-                    if guild_id_str.isdigit() and (
-                        guild := self.bot.get_guild(int(guild_id_str))
-                    ):
-                        self.bot.metrics.increment_counter(
-                            name='bot_message_events_total',
-                            description=(
-                                'Total count of messages sent in every servers.'
-                            ),
-                            amount=value,
-                            labels={'server': guild_id_str, 'guild_name': guild.name},
-                        )
+                    self.bot.metrics.increment_counter(
+                        name='bot_message_events_total',
+                        description=(
+                            'Total count of messages sent in every servers.'
+                        ),
+                        amount=value,
+                        labels={'source': 'guild'},
+                    )
                 elif key.startswith('interactions:guild:'):
-                    guild_id_str = key.split(':')[2]
-                    if guild_id_str.isdigit() and (
-                        guild := self.bot.get_guild(int(guild_id_str))
-                    ):
-                        self.bot.metrics.increment_counter(
-                            name='bot_interactions_total',
-                            description=(
-                                'Total number of all Discord interaction received.'
-                            ),
-                            amount=value,
-                            labels={
-                                'type': 'application_command',
-                                'guild': guild_id_str,
-                                'guild_name': guild.name,
-                            },
-                        )
+                    self.bot.metrics.increment_counter(
+                        name='bot_interactions_total',
+                        description=(
+                            'Total number of all Discord interaction received.'
+                        ),
+                        amount=value,
+                        labels={
+                            'type': 'application_command',
+                            'command': 'unknown',
+                        },
+                    )
 
 
 async def setup(bot: PoxBot):
