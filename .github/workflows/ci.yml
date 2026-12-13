@@ -19,6 +19,10 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
 
     steps:
       - name: Checkout
@@ -27,7 +31,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -104,4 +108,8 @@ jobs:
         run: uv sync --locked --extra ai --extra cpu --extra piper --extra minecraft --extra audio
 
       - name: Run tests
-        run: uv run pytest
+        run: |
+          uv run pytest |
+            --cov=poxbot \
+            --cov-report=term-missing \
+            --cov-report=xml
