@@ -252,28 +252,33 @@ class Cache:
                     self._memory.delete(key)
                     continue
 
-                result[key] = {
-                    'value': entry.value,
-                    'time': entry.stored_at,
-                    'priority': entry.priority,
-                }
-
+                result[key] = self._describe(entry)
             return result
 
+    @staticmethod
+    def _describe(entry: CacheEntry) -> dict[str, object]:
+        return {
+            'value': entry.value,
+            'time': entry.stored_at,
+            'priority': entry.priority,
+        }
+
     def get_count(self) -> int:
-        return len(self.get_all())
+        with self._lock:
+            self._ensure_open()
+            return self._memory.live_count()
+
+    def _peek(self, *, rear: bool) -> dict[str, object] | None:
+        with self._lock:
+            self._ensure_open()
+            entry = self._memory.peek(rear=rear)
+            return self._describe(entry) if entry is not None else None
 
     def get_front(self) -> dict[str, object] | None:
-        entries = self.get_all()
-        return next(iter(entries.values()), None)
+        return self._peek(rear=False)
 
     def get_rear(self) -> dict[str, object] | None:
-        entries = self.get_all()
-
-        if not entries:
-            return None
-
-        return next(reversed(entries.values()))
+        return self._peek(rear=True)
 
     def close(self) -> None:
         with self._lock:

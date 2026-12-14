@@ -42,3 +42,22 @@ class MemoryBackend:
     def snapshot(self) -> list[tuple[CacheKey, CacheEntry]]:
         with self._lock:
             return list(self._entries.items())
+
+    def live_count(self) -> int:
+        with self._lock:
+            expired = [k for k, v in self._entries.items() if v.is_expired()]
+            for key in expired:
+                del self._entries[key]
+            return len(self._entries)
+
+    def peek(self, *, rear: bool) -> CacheEntry | None:
+        with self._lock:
+            while self._entries:
+                key = (
+                    next(reversed(self._entries)) if rear else next(iter(self._entries))
+                )
+                entry = self._entries[key]
+                if not entry.is_expired():
+                    return entry
+                del self._entries[key]
+            return None
