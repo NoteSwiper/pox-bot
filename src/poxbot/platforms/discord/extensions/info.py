@@ -380,7 +380,7 @@ class DynamicInfoView(ui.LayoutView):
                             'modal.DynamicInfoView.data.stats.cached_values.display',
                             loc,
                         ),
-                        'value': f'{self.bot.shared_cache.get_count():,}',
+                        'value': f'{self.bot.resources.cache.get_count():,}',
                     },
                 },
             },

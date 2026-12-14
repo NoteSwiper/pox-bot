@@ -5,9 +5,9 @@ from .status import GlobalChatStatusCommands
 from .whitelist import GlobalChatWhitelistCommands
 
 __all__ = [
-    "GlobalChatConfigurationCommands",
-    "GlobalChatReviewCommands",
-    "GlobalChatService",
-    "GlobalChatStatusCommands",
-    "GlobalChatWhitelistCommands"
+    'GlobalChatConfigurationCommands',
+    'GlobalChatReviewCommands',
+    'GlobalChatService',
+    'GlobalChatStatusCommands',
+    'GlobalChatWhitelistCommands',
 ]

@@ -72,7 +72,9 @@ class StatsCog(commands.Cog):
         if (
             message.author.bot
             or not message.guild
-            or message.content.startswith(('!', '/'))
+            or message.content.startswith(
+                (self.bot.settings.bot_config.bot_prefix, '/')
+            )
             or not message.content.strip()
         ):
             return

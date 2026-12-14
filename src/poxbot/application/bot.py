@@ -27,7 +27,6 @@ from discord.ext import commands
 from pytz import UTC
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..core.cache import Cache
 from ..features.earthquake.p2pquake import P2PQuakeManager
 from ..features.statistics import BotConstants, BotStatistics, GitInfo
 from ..features.text_transform.manager import TextTransformManager
@@ -91,8 +90,6 @@ class PoxBot(commands.AutoShardedBot):
             commit hash, branch name, and deployment version.
         extension_manager (ExtensionManager): Dynamic cog loader responsible for
             discovering, loading, and reloading bot feature modules.
-        shared_cache (Cache): Fast in-memory TTL cache with an automatic 120-second
-            expiration policy for high-frequency database queries.
         perf_monitor (PerformanceMonitor): Event loop latency and task execution
             profiler aimed at identifying performance bottlenecks.
         text_converter (TextConversionManager): Utility pipeline specialized in
@@ -165,11 +162,6 @@ class PoxBot(commands.AutoShardedBot):
             package=actual_package,
             excluded_extensions=self.constants.exclude_extensions,
             resource_manager=context.resource_manager,
-        )
-
-        self.shared_cache = Cache(
-            ttl=120,
-            max_memory_entries=1024,
         )
         self.perf_monitor = PerformanceMonitor(self)
         self.text_converter = TextTransformManager(self.metrics)
@@ -322,26 +314,31 @@ class PoxBot(commands.AutoShardedBot):
         if message.author == self.user or message.mention_everyone:
             return
 
+        ctx = await self.get_context(message)
+
+        if ctx.prefix is None:
+            return
+
         request_id = start_request()
 
         with start_span('discord.message'):
-            self.logger.info(
-                '',
+            self.logger.debug(
+                'Processing prefix command',
                 extra={
-                    'no_console': True,
                     'request_id': request_id,
                     'guild_id': message.guild.id if message.guild else None,
                     'channel_id': message.channel.id,
                 },
             )
 
-            if message.content.startswith(self.settings.bot_config.bot_prefix):
-                self.counter_manager.increment('total_prefix_commands_ran')
-                await self.process_commands(message)
+            await self.invoke(ctx)
+            # self.counter_manager.increment('total_prefix_commands_ran')
 
     async def on_command_completion(self, ctx: commands.Context) -> None:
+        self.counter_manager.increment('total_prefix_commands_ran')
+
         self.logger.info(
-            '',
+            'Command completed successfully',
             extra={
                 'command': str(ctx.command),
                 'request_id': get_request_id(),
