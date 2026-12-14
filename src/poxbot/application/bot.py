@@ -223,12 +223,12 @@ class PoxBot(commands.AutoShardedBot):
             return await interaction.response.send_message(**kwargs)
         except NotFound:
             self.logger.debug(
-                "Interaction %s expired before an error response could be sent.",
+                'Interaction %s expired before an error response could be sent.',
                 interaction.id,
             )
         except HTTPException:
             self.logger.exception(
-                "Failed to send interaction error response.",
+                'Failed to send interaction error response.',
             )
 
     async def load_extensions(self) -> None:

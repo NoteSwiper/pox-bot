@@ -18,7 +18,7 @@ class ResourceManager:
     def __init__(self):
         self.session: ClientSession | None = None
 
-        self.url_extrator = URLExtract()
+        self.url_extractor = URLExtract()
         self.cache = Cache(60 * 60 * 24)
 
         self.pid = os.getpid()

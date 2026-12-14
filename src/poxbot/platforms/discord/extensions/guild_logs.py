@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 class GuildLogsCog(commands.Cog):
     group = app_commands.Group(
         name='logs',
-        description=app_commands.locale_str("command.logs.description"),
+        description=app_commands.locale_str('command.logs.description'),
         guild_only=True,
     )
 
@@ -161,7 +161,9 @@ class GuildLogsCog(commands.Cog):
         name='channel',
         description=app_commands.locale_str('command.logs.channel'),
     )
-    @app_commands.describe(channel=app_commands.locale_str('command.logs.channel.parameters.channel'))
+    @app_commands.describe(
+        channel=app_commands.locale_str('command.logs.channel.parameters.channel')
+    )
     @app_commands.checks.has_permissions(manage_guild=True)
     async def set_channel(
         self,

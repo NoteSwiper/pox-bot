@@ -56,11 +56,7 @@ def configure_logging(
 
     if config.enabled:
         if config.console_logging.enabled:
-            loop = (
-                asyncio.get_running_loop()
-                if log_widget is not None
-                else None
-            )
+            loop = asyncio.get_running_loop() if log_widget is not None else None
 
             sinks.append(
                 create_console_handler(

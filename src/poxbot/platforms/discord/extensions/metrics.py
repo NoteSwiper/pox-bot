@@ -265,9 +265,7 @@ class OpenTelemetryMetrics(commands.Cog):
                 if key.startswith('messages:'):
                     self.bot.metrics.increment_counter(
                         name='bot_message_events_total',
-                        description=(
-                            'Total count of messages sent in every servers.'
-                        ),
+                        description=('Total count of messages sent in every servers.'),
                         amount=value,
                         labels={'source': 'guild'},
                     )
