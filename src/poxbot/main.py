@@ -29,16 +29,10 @@ async def main(bootstrap: Bootstrap):
             bot = await bootstrap.create_bot()
 
             async with bot:
-                try:
-                    bot.context.logger.info(
-                        'Attempting to start the bot process...',
-                    )
-                    await bot.start(bootstrap.token)
-                except Exception:
-                    bot.context.logger.exception(
-                        'Exception raised while running the bot loop.',
-                    )
-                    break
+                bot.context.logger.info(
+                    'Attempting to start the bot process...',
+                )
+                await bot.start(bootstrap.token)
 
             if not bot.should_restart:
                 break
@@ -80,6 +74,8 @@ def run(namespace: object | None = None):
             bootstrap.context.logger.exception('Uncaught exception!')
         else:
             logging.getLogger(__name__).exception('Uncaught exception!')
+
+        raise SystemExit(1) from None
     finally:
         if bootstrap._context is not None:
             bootstrap.context.logger.info('The bot process has been closed.')
