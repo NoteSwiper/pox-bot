@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
-from discord import DMChannel, GroupChannel, Guild
-from discord.abc import GuildChannel
+from discord import Guild
 from discord.ext import tasks
 
 from ..infrastructure.logger.setup import get_logger
+from ..persistence.database.metrics import MetricsDatabase
+from ..shared.enums import ObjectType
 
 if TYPE_CHECKING:
     from ..application.bot import PoxBot
@@ -30,24 +32,20 @@ class CounterManager:
             self._counters[name] = 0
         self._counters[name] += amount
 
-    def increment_interaction(self, target: Any, amount: int = 1) -> None:
-        if isinstance(target, Guild):
-            key = f'interactions:guild:{target.id}'
-        elif isinstance(target, GuildChannel) or (
-            hasattr(target, 'guild') and target.guild
-        ):
-            key = f'interactions:guild:{target.guild.id}'
-        elif isinstance(target, DMChannel):
-            key = f'interactions:dm:{target.id}'
-        elif isinstance(target, GroupChannel):
-            key = f'interactions:group:{target.id}'
-        elif isinstance(target, (int, str)):
-            key = f'interactions:{target}'
-        else:
-            target_id = getattr(target, 'id', 'unknown')
-            key = f'interactions:unknown:{target_id}'
+    @staticmethod
+    def _key(event: str, target: Any) -> str:
+        kind, target_id = MetricsDatabase._resolve_target(target)
+        if event == 'messages' and kind == ObjectType.GUILD:
+            return f'messages:{target_id}'
+        if event == 'interactions' and isinstance(target, (int, str)):
+            return f'interactions:{target_id}'
+        return f'{event}:{kind.name.lower()}:{target_id}'
 
-        self.increment(key, amount)
+    def increment_interaction(self, target: Any, amount: int = 1) -> None:
+        self.increment(self._key('interactions', target), amount)
+
+    def increment_channel_message(self, channel: Any, amount: int = 1) -> None:
+        self.increment(self._key('messages', channel), amount)
 
     def increment_guild(self, guild: Guild, amount: int = 1) -> None:
         key = f'messages:{guild.id}'
@@ -58,62 +56,53 @@ class CounterManager:
         return self._counters.get(key, 0)
 
     def get_interaction_count(self, target_id_or_obj: Any) -> int:
-        if isinstance(target_id_or_obj, Guild):
-            return self._counters.get(f'interactions:guild:{target_id_or_obj.id}', 0)
-        if isinstance(target_id_or_obj, DMChannel):
-            return self._counters.get(f'interactions:dm:{target_id_or_obj.id}', 0)
-        if isinstance(target_id_or_obj, GroupChannel):
-            return self._counters.get(f'interactions:group:{target_id_or_obj.id}', 0)
-        return self._counters.get(f'interactions:{target_id_or_obj}', 0)
+        return self.get_count(self._key('interactions', target_id_or_obj))
 
     def get_count(self, name: str) -> int:
         return self._counters.get(name, 0)
 
     @tasks.loop(seconds=15.0)
     async def db_sync_loop(self) -> None:
-        await self.sync_to_database()
+        try:
+            await self.sync_to_database()
+        except Exception:
+            self.logger.exception('Counter flush failed. Retrying next cycle.')
 
     @db_sync_loop.before_loop
     async def before_db_sync_loop(self) -> None:
         await self.bot.wait_until_ready()
 
     async def sync_to_database(self) -> None:
-        if not self.bot.database.metrics:
-            return
-
         metrics_db = self.bot.database.metrics
-
+        if metrics_db is None:
+            return
         async with self._lock:
-            if not self._counters:
-                return
             snapshot = self._counters.copy()
-            self._counters.clear()
-
-        for key, amount in snapshot.items():
-            if amount <= 0:
-                continue
-
-            try:
-                if key.startswith('interactions:'):
-                    parts = key.split(':')
-                    if len(parts) >= 3:
-                        target_id = parts[2]
-                        await metrics_db.increment_interaction(
-                            target=target_id,
-                            amount=amount,
-                        )
-                elif key.startswith('messages:'):
-                    parts = key.split(':')
-                    if len(parts) >= 2:
-                        guild_id = parts[1]
-                        await metrics_db.increment_message_by_id(
-                            guild_id=guild_id,
-                            amount=amount,
-                        )
-            except Exception:
-                self.logger.exception(
-                    'Exception raised while syncing counters to database',
-                )
+            counts: dict[tuple[ObjectType, str], tuple[int, int]] = {}
+            for key, amount in snapshot.items():
+                event, sep, suffix = key.partition(':')
+                if not sep or event not in ('interactions', 'messages') or amount <= 0:
+                    continue
+                category, typed, target = suffix.partition(':')
+                kind = ObjectType.GUILD if event == 'messages' else ObjectType.UNKNOWN
+                if typed and category.upper() in ObjectType.__members__:
+                    kind = ObjectType[category.upper()]
+                else:
+                    target = suffix
+                identity = kind, target
+                messages, interactions = counts.get(identity, (0, 0))
+                if event == 'messages':
+                    messages += amount
+                else:
+                    interactions += amount
+                counts[identity] = messages, interactions
+            if counts:
+                await metrics_db.increment_many(counts)
+            # Acknowledge only the snapshot after commit. New events stay pending.
+            for key, amount in snapshot.items():
+                self._counters[key] -= amount
+                if not self._counters[key]:
+                    del self._counters[key]
 
     async def load_async(self) -> None:
         if not self.db_sync_loop.is_running():
@@ -121,6 +110,11 @@ class CounterManager:
 
     async def save_async(self) -> None:
         if self.db_sync_loop.is_running():
-            self.db_sync_loop.cancel()
+            async with self._lock:
+                self.db_sync_loop.cancel()
+            task = self.db_sync_loop.get_task()
+            if task is not None:
+                with suppress(asyncio.CancelledError):
+                    await task
 
         await self.sync_to_database()

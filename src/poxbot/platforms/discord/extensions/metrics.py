@@ -175,7 +175,7 @@ class OpenTelemetryMetrics(commands.Cog):
         if message.guild:
             self.bot.counter_manager.increment_guild(message.guild)
         else:
-            self.bot.counter_manager.increment(f'messages:{message.channel.id}')
+            self.bot.counter_manager.increment_channel_message(message.channel)
 
     @commands.Cog.listener()
     async def on_resumed(self):
@@ -234,8 +234,6 @@ class OpenTelemetryMetrics(commands.Cog):
         await self.calculate_loop_lag()
         await self.record_latency_per_shard()
 
-        await self.bot.counter_manager.save_async()
-
         if self.bot.metrics:
             self.bot.metrics.set_gauge(
                 'bot_guilds',
@@ -256,31 +254,6 @@ class OpenTelemetryMetrics(commands.Cog):
     @update_all_gauges.before_loop
     async def before_update_all_gauges(self):
         await self.bot.wait_until_ready()
-
-        if self.bot.metrics:
-            for key, value in list(self.bot.counter_manager._counters.items()):
-                if value <= 0:
-                    continue
-
-                if key.startswith('messages:'):
-                    self.bot.metrics.increment_counter(
-                        name='bot_message_events_total',
-                        description=('Total count of messages sent in every servers.'),
-                        amount=value,
-                        labels={'source': 'guild'},
-                    )
-                elif key.startswith('interactions:guild:'):
-                    self.bot.metrics.increment_counter(
-                        name='bot_interactions_total',
-                        description=(
-                            'Total number of all Discord interaction received.'
-                        ),
-                        amount=value,
-                        labels={
-                            'type': 'application_command',
-                            'command': 'unknown',
-                        },
-                    )
 
 
 async def setup(bot: PoxBot):
