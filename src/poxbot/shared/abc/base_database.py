@@ -110,10 +110,10 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
             )
             return patched
 
-        if dsn.startswith('mysql://') and not dsn.startswith('mysql+asyncmy://'):
-            patched = dsn.replace('mysql://', 'mysql+asyncmy://', 1)
+        if dsn.startswith('mysql://'):
+            patched = dsn.replace('mysql://', 'mysql+aiomysql://', 1)
             self.logger.warning(
-                'DSN patched to use asyncmy driver: %s',
+                'DSN patched to use aiomysql driver: %s',
                 clean_log_endpoint(patched),
             )
             return patched
@@ -291,10 +291,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
             An active AsyncSession instance.
         """
         async with self.async_session() as session:
-            try:
-                yield session
-            finally:
-                await session.close()
+            yield session
 
     @classmethod
     async def dispose_engines(cls, logger: Any) -> None:
