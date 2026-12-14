@@ -145,9 +145,12 @@ def create_file_handler(
 
     handler = TimedRotatingFileHandler(
         str(log_dir / 'main.log'),
-        when='d',
-        backupCount=365,
+        when='midnight',
+        interval=1,
+        backupCount=30,
         encoding=settings.logger.file_logging.encoding,
+        delay=True,
+        utc=True,
     )
 
     handler.setLevel(level)

@@ -23,6 +23,7 @@ class MemoryGrowthReport(TypedDict):
 
 
 class PerformanceStats(TypedDict):
+    tracing_enabled: bool
     latency_ms: float
     cpu_percent: float
     cpu_percent_host: float
@@ -38,18 +39,26 @@ class PerformanceStats(TypedDict):
 class PerformanceMonitor:
     """Collect process performance and Python memory-allocation statistics."""
 
-    def __init__(self, bot: Any) -> None:
+    def __init__(
+        self,
+        bot: Any,
+        *,
+        trace_memory: bool = False,
+    ) -> None:
         self.bot = bot
         self.process = psutil.Process(os.getpid())
         self.logical_cpu_count = psutil.cpu_count(logical=True) or 1
 
-        if not tracemalloc.is_tracing():
-            tracemalloc.start(TRACEBACK_DEPTH)
-
         self._sample_lock = threading.Lock()
+        self._baseline_snapshot: tracemalloc.Snapshot | None = None
+        self._last_snapshot: tracemalloc.Snapshot | None = None
 
-        self._baseline_snapshot = tracemalloc.take_snapshot()
-        self._last_snapshot = self._baseline_snapshot
+        if trace_memory:
+            if not tracemalloc.is_tracing():
+                tracemalloc.start(TRACEBACK_DEPTH)
+
+            self._baseline_snapshot = tracemalloc.take_snapshot()
+            self._last_snapshot = self._baseline_snapshot
 
     async def get_stats(self) -> PerformanceStats:
         """Collect statistics without blocking the Discord event loop."""
@@ -75,24 +84,37 @@ class PerformanceMonitor:
             process_memory = self.process.memory_info()
             rss_memory_mib = process_memory.rss / MIB
 
-            traced_current, traced_peak = tracemalloc.get_traced_memory()
-            tracer_overhead = tracemalloc.get_tracemalloc_memory()
+            traced_current = traced_peak = tracer_overhead = 0
+            recent_diffs: list[tracemalloc.StatisticDiff] = []
+            baseline_diffs: list[tracemalloc.StatisticDiff] = []
+            tracing_enabled = False
 
-            current_snapshot = tracemalloc.take_snapshot()
+            if (
+                self._last_snapshot is not None
+                and self._baseline_snapshot is not None
+                and tracemalloc.is_tracing()
+            ):
+                tracing_enabled = True
 
-            recent_diffs = current_snapshot.compare_to(
-                self._last_snapshot,
-                'lineno',
-            )
+                traced_current, traced_peak = tracemalloc.get_traced_memory()
+                tracer_overhead = tracemalloc.get_tracemalloc_memory()
 
-            baseline_diffs = current_snapshot.compare_to(
-                self._baseline_snapshot,
-                'lineno',
-            )
+                current_snapshot = tracemalloc.take_snapshot()
 
-            self._last_snapshot = current_snapshot
+                recent_diffs = current_snapshot.compare_to(
+                    self._last_snapshot,
+                    'lineno',
+                )
+
+                baseline_diffs = current_snapshot.compare_to(
+                    self._baseline_snapshot,
+                    'lineno',
+                )
+
+                self._last_snapshot = current_snapshot
 
         return {
+            'tracing_enabled': tracing_enabled,
             'latency_ms': latency_ms,
             'cpu_percent': cpu_usage,
             'cpu_percent_host': cpu_usage_host,
@@ -206,6 +228,10 @@ class PerformanceMonitor:
             value=f'`{stats["ram_usage_mib"]:.1f} MiB`',
             inline=True,
         )
+
+        if not stats['tracing_enabled']:
+            return embed
+
         embed.add_field(
             name='Python Traced Memory',
             value=f'`{stats["traced_memory_mib"]:.1f} MiB`',
