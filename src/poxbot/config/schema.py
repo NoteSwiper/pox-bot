@@ -164,6 +164,7 @@ class FileLoggingConfig(ConfigModel):
         enabled: Toggle status to control whether file logging is active.
         directory: The destination file path directory where logs are stored.
         encoding: The text encoding method applied to generated log files.
+        format: The output format used by the file handler.
     """
 
     enabled: bool = Field(
@@ -181,6 +182,11 @@ class FileLoggingConfig(ConfigModel):
         validation_alias='POXBOT_LOG_FILE_ENCODING',
     )
 
+    format: Literal['plain', 'json'] = Field(
+        default='json',
+        validation_alias='POXBOT_LOG_FILE_FORMAT',
+    )
+
 
 class ConsoleLoggingConfig(ConfigModel):
     """Define configuration metrics for terminal-based log presentation.
@@ -191,6 +197,7 @@ class ConsoleLoggingConfig(ConfigModel):
         rich_tracebacks: Toggle status to enable advanced terminal tracebacks.
         level: The threshold logging level for standard output.
         markup: Toggle status to support inline console formatting tags.
+        soft_wrap: Disable Rich word wrapping and terminal-width fitting.
     """
 
     enabled: bool = Field(
@@ -198,7 +205,7 @@ class ConsoleLoggingConfig(ConfigModel):
         validation_alias='POXBOT_LOG_CONSOLE_ENABLED',
     )
 
-    format: Literal['rich', 'json'] = Field(
+    format: Literal['rich', 'plain', 'json'] = Field(
         default='rich',
         validation_alias='POXBOT_LOG_CONSOLE_FORMAT',
     )
@@ -216,6 +223,11 @@ class ConsoleLoggingConfig(ConfigModel):
     markup: bool = Field(
         default=True,
         validation_alias='POXBOT_LOG_CONSOLE_MARKUP',
+    )
+
+    soft_wrap: bool = Field(
+        default=False,
+        validation_alias='POXBOT_LOG_CONSOLE_SOFT_WRAP',
     )
 
 

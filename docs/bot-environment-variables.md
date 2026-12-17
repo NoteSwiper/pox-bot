@@ -89,13 +89,21 @@ Log levels accept `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`.
 | `POXBOT_LOG_FILE_ENABLED` | `LOGGER__FILE_LOGGING__ENABLED` | `true` |
 | `POXBOT_LOG_FILE_DIRECTORY` | `LOGGER__FILE_LOGGING__DIRECTORY` | Application user log directory. |
 | `POXBOT_LOG_FILE_ENCODING` | `LOGGER__FILE_LOGGING__ENCODING` | `utf-8` |
+| `POXBOT_LOG_FILE_FORMAT` | `LOGGER__FILE_LOGGING__FORMAT` | `json` |
 | `POXBOT_LOG_CONSOLE_ENABLED` | `LOGGER__CONSOLE_LOGGING__ENABLED` | `true` |
+| `POXBOT_LOG_CONSOLE_FORMAT` | `LOGGER__CONSOLE_LOGGING__FORMAT` | `rich` |
 | `POXBOT_LOG_CONSOLE_LEVEL` | `LOGGER__CONSOLE_LOGGING__LEVEL` | `INFO` |
 | `POXBOT_LOG_CONSOLE_RICH_TRACEBACKS` | `LOGGER__CONSOLE_LOGGING__RICH_TRACEBACKS` | `true` |
 | `POXBOT_LOG_CONSOLE_MARKUP` | `LOGGER__CONSOLE_LOGGING__MARKUP` | `true` |
+| `POXBOT_LOG_CONSOLE_SOFT_WRAP` | `LOGGER__CONSOLE_LOGGING__SOFT_WRAP` | `false` |
 
 File logging writes `main.log`, rotates at midnight UTC, and retains up to 30
 rotated files. Runtime activity and external storage management affect actual retention.
+
+Console formats are `rich`, `plain`, and `json`. File formats are `plain` and
+`json`. JSON console output is JSON Lines: one JSON object per physical line.
+Set `POXBOT_LOG_CONSOLE_SOFT_WRAP=true` to disable Rich word wrapping and
+terminal-width fitting. This setting does not affect plain or JSON output.
 
 ## Language models
 

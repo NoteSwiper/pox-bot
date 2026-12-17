@@ -19,8 +19,6 @@ from .formatters import JSONFormatter, RichFormatter
 if TYPE_CHECKING:
     from textual.widgets import RichLog
 
-console = Console()
-
 
 class ContextQueueHandler(QueueHandler):
     """Queue log records without formatting them on the calling thread."""
@@ -94,19 +92,21 @@ def create_console_handler(
     log_widget: RichLog | None = None,
     loop: AbstractEventLoop | None = None,
 ) -> logging.Handler:
+    console_config = settings.logger.console_logging
     target_console = (
         Console(
             force_terminal=True,
             color_system='truecolor',
+            soft_wrap=console_config.soft_wrap,
         )
         if log_widget is not None
-        else console
+        else Console(soft_wrap=console_config.soft_wrap)
     )
 
     handler_kwargs = {
         'show_time': True,
-        'rich_tracebacks': settings.logger.console_logging.rich_tracebacks,
-        'markup': settings.logger.console_logging.markup,
+        'rich_tracebacks': console_config.rich_tracebacks,
+        'markup': console_config.markup,
         'level': level,
     }
 
@@ -122,9 +122,20 @@ def create_console_handler(
         )
         handler.setFormatter(RichFormatter('%(name)s: %(message)s'))
     else:
-        if settings.logger.console_logging.format == 'json':
+        output_format = console_config.format
+
+        if output_format == 'json':
             handler = logging.StreamHandler()
+            handler.setLevel(level)
             handler.setFormatter(JSONFormatter())
+        elif output_format == 'plain':
+            handler = logging.StreamHandler()
+            handler.setLevel(level)
+            handler.setFormatter(
+                logging.Formatter(
+                    '%(asctime)s %(levelname)s %(name)s: %(message)s',
+                ),
+            )
         else:
             handler = RichHandler(
                 console=target_console,
@@ -159,7 +170,14 @@ def create_file_handler(
     )
 
     handler.setLevel(level)
-    handler.setFormatter(JSONFormatter())
+    if settings.logger.file_logging.format == 'plain':
+        handler.setFormatter(
+            logging.Formatter(
+                '%(asctime)s %(levelname)s %(name)s: %(message)s',
+            ),
+        )
+    else:
+        handler.setFormatter(JSONFormatter())
 
     return handler
 
