@@ -35,7 +35,7 @@ _IGNORE_ATTRIBUTES = {
 class JSONLog(TypedDict):
     level: str
     logger: str
-    message: str
+    message: list[str]
     time: str
 
     request_id: str | None
@@ -67,10 +67,12 @@ class RichFormatter(Formatter):
 
 class JSONFormatter(Formatter):
     def format(self, record: LogRecord) -> str:
+        message = record.getMessage().splitlines()
+
         payload: dict[str, Any] = {
             'level': record.levelname,
             'logger': record.name,
-            'message': record.getMessage(),
+            'message': message,
             'time': self.formatTime(record),
         }
 
