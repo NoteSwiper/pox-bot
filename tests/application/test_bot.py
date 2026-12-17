@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
@@ -159,6 +160,22 @@ async def test_bot_close(bot):
     bot.resources.close = AsyncMock()
     bot.counter_manager = MagicMock()
     bot.counter_manager.save_async = AsyncMock()
+    started = asyncio.Event()
+    cleaned = asyncio.Event()
+
+    async def worker():
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaned.set()
+
+    def close_database():
+        assert cleaned.is_set()
+
+    bot.database.close.side_effect = close_database
+    task = bot.tasks.create('shutdown-test', worker())
+    await started.wait()
 
     with patch(
         'discord.ext.commands.AutoShardedBot.close',
@@ -170,6 +187,8 @@ async def test_bot_close(bot):
         bot.database.close.assert_called_once()
         bot.resources.close.assert_called_once()
         mock_super_close.assert_called_once()
+        assert task.cancelled()
+        assert not bot.tasks.tasks
 
 
 def test_format_channel_info_null_channel(bot):

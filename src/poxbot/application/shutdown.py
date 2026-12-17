@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
 async def shutdown(bot: PoxBot) -> None:
     operations = (
+        ('tasks', bot.tasks.cancel_all),
         ('counters', bot.counter_manager.save_async),
         ('database', bot.database.close),
         ('resources', bot.resources.close),

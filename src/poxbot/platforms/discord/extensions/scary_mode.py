@@ -58,12 +58,10 @@ class ScaryModeCog(commands.Cog):
                         message.author.display_name,
                     )
 
-                task = asyncio.create_task(
+                self.bot.tasks.create(
+                    'scary-mode-reset',
                     self._reset_scary_mode_after_delay(self.scary_duration),
                 )
-
-                self.bot.tasks.add(task)
-                task.add_done_callback(self.bot.tasks.discard)
 
 
 async def setup(bot: PoxBot):

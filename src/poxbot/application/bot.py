@@ -1,4 +1,3 @@
-import asyncio
 import cProfile
 import gc
 from datetime import datetime
@@ -40,6 +39,7 @@ from ..services import (
     ExtensionManager,
     ResourceManager,
     RuntimeState,
+    TaskManager,
 )
 from ..services.counter import CounterManager
 from ..shared.utils import app_dir
@@ -97,6 +97,8 @@ class PoxBot(commands.AutoShardedBot):
             sanitizing, normalizing, and filtering text payloads.
         counter_manager (CounterManager): Persistent JSON-backed counter tracking
             historical metrics and command usage numbers.
+        tasks (TaskManager): Background task creation, error reporting, and
+            cancellation during application shutdown.
     """
 
     def __init__(
@@ -167,7 +169,7 @@ class PoxBot(commands.AutoShardedBot):
         self.perf_monitor = PerformanceMonitor(self)
         self.text_converter = TextTransformManager(self.metrics)
         self.counter_manager = CounterManager(self)
-        self.tasks: set[asyncio.Task] = set()
+        self.tasks = TaskManager()
 
         self.quake_manager = P2PQuakeManager(cache_size=100)
 
@@ -183,7 +185,7 @@ class PoxBot(commands.AutoShardedBot):
             user_id,
             item_scope=-2,
         )
-        
+
         elapsed = perf_counter() - started
         if elapsed >= 0.25:
             self.logger.warning(
