@@ -4,7 +4,9 @@
         "editor.codeActionsOnSave": {
             "source.fixAll.ruff": "explicit",
             "source.organizeImports": "explicit",
-            "source.organizeLinkDefinitions": "explicit"
+            "source.organizeLinkDefinitions": "explicit",
+            "source.sort.json": "explicit",
+            "source.organizeImports.ruff": "always"
         },
         "editor.defaultColorDecorators": "never",
         "editor.defaultFormatter": "charliermarsh.ruff",
