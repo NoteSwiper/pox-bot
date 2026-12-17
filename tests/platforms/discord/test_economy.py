@@ -15,6 +15,7 @@ def bot() -> MagicMock:
     bot = MagicMock()
     bot.database.economy = MagicMock(spec=EconomyDatabase)
     bot.get_locale = AsyncMock(return_value='en')
+    bot.get_embed_color = AsyncMock(return_value='#aaaa00')
     bot.internal_translator.T.side_effect = lambda key, *_args: key
     return bot
 

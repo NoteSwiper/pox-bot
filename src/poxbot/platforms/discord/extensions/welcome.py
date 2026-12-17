@@ -18,6 +18,7 @@ from pytz import UTC
 from ....application import PoxBot
 from ....dsl.template_parser import TemplateError, render_template, validate_template
 from ....persistence.models.guild_settings_v2 import GuildConfigV2
+from ....shared.utils.embed import EmbedFactory
 
 _WelcomeMutation = Callable[
     [GuildConfigV2],
@@ -28,6 +29,14 @@ _WelcomeMutation = Callable[
 class WelcomeCog(commands.Cog):
     def __init__(self, bot: PoxBot):
         self.bot = bot
+
+    async def _create_embed(
+        self,
+        interaction: Interaction,
+        **kwargs,
+    ) -> Embed:
+        embed_color = await self.bot.get_embed_color(interaction.user.id)
+        return EmbedFactory.create(embed_color, **kwargs)
 
     group = app_commands.Group(
         name='welcome',
@@ -182,7 +191,8 @@ class WelcomeCog(commands.Cog):
                 validate_template(template)
 
             except TemplateError as exc:
-                embed = Embed(
+                embed = await self._create_embed(
+                    interaction,
                     title=translator.T(
                         'command.welcome.template.embeds.invalid.title',
                         locale,
@@ -192,7 +202,6 @@ class WelcomeCog(commands.Cog):
                         locale,
                         {'error': str(exc)},
                     ),
-                    color=Color.red(),
                     timestamp=datetime.now(UTC),
                 )
 
@@ -230,9 +239,11 @@ class WelcomeCog(commands.Cog):
     ) -> Embed | None:
         locale = await self.bot.get_locale(interaction, prefer_guild=True)
         translator = self.bot.internal_translator
+        embed_color = await self.bot.get_embed_color(interaction.user.id)
 
         if self.bot.database.guild is None:
-            return Embed(
+            return EmbedFactory.create(
+                embed_color,
                 title=translator.T(
                     'error.embeds.database_not_available.title',
                     locale,
@@ -242,11 +253,11 @@ class WelcomeCog(commands.Cog):
                     locale,
                 ),
                 timestamp=datetime.now(UTC),
-                color=Color.red(),
             )
 
         if interaction.guild is None:
-            return Embed(
+            return EmbedFactory.create(
+                embed_color,
                 title=translator.T(
                     'error.embeds.guild_only.title',
                     locale,
@@ -256,7 +267,6 @@ class WelcomeCog(commands.Cog):
                     locale,
                 ),
                 timestamp=datetime.now(UTC),
-                color=Color.red(),
             )
 
         return None
@@ -305,14 +315,14 @@ class WelcomeCog(commands.Cog):
         locale = guild.preferred_locale
         translator = self.bot.internal_translator
 
-        embed = Embed(
+        embed = await self._create_embed(
+            interaction,
             title=translator.T(title_key, locale),
             description=translator.T(
                 description_key,
                 locale,
                 description_args or {},
             ),
-            color=Color.red(),
             timestamp=datetime.now(UTC),
         )
 
@@ -501,7 +511,8 @@ class WelcomeCog(commands.Cog):
         translator = self.bot.internal_translator
 
         if not channel_id:
-            embed = Embed(
+            embed = await self._create_embed(
+                interaction,
                 title=translator.T(
                     'command.welcome.test.embeds.no_channel.title',
                     locale,
@@ -510,7 +521,6 @@ class WelcomeCog(commands.Cog):
                     'command.welcome.test.embeds.no_channel.description',
                     locale,
                 ),
-                color=Color.red(),
                 timestamp=datetime.now(UTC),
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -525,7 +535,8 @@ class WelcomeCog(commands.Cog):
                 channel = None
 
         if not isinstance(channel, TextChannel):
-            embed = Embed(
+            embed = await self._create_embed(
+                interaction,
                 title=translator.T(
                     'command.welcome.test.embeds.channel_unavailable.title',
                     locale,
@@ -534,7 +545,6 @@ class WelcomeCog(commands.Cog):
                     'command.welcome.test.embeds.channel_unavailable.description',
                     locale,
                 ),
-                color=Color.red(),
                 timestamp=datetime.now(UTC),
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -572,7 +582,8 @@ class WelcomeCog(commands.Cog):
                 )
 
         except TemplateError as exc:
-            embed = Embed(
+            embed = await self._create_embed(
+                interaction,
                 title=translator.T(
                     'command.welcome.template.embeds.invalid.title',
                     locale,
@@ -582,7 +593,6 @@ class WelcomeCog(commands.Cog):
                     locale,
                     {'error': str(exc)},
                 ),
-                color=Color.red(),
                 timestamp=datetime.now(UTC),
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -594,7 +604,8 @@ class WelcomeCog(commands.Cog):
                 channel_id,
             )
 
-            embed = Embed(
+            embed = await self._create_embed(
+                interaction,
                 title=translator.T(
                     'command.welcome.test.embeds.failed.title',
                     locale,
@@ -603,7 +614,6 @@ class WelcomeCog(commands.Cog):
                     'command.welcome.test.embeds.failed.description',
                     locale,
                 ),
-                color=Color.red(),
                 timestamp=datetime.now(UTC),
             )
             await interaction.followup.send(embed=embed, ephemeral=True)

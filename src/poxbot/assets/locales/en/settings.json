@@ -1,7 +1,19 @@
 {
     "fields": {
+        "bot_info_format": {
+            "label": "**Bot info format**: {format}",
+            "options": {
+                "code_block": "Code block",
+                "components": "Interactive",
+                "embed": "Embed"
+            },
+            "placeholder": "Choose bot info format"
+        },
         "embed_color": "**Embed Color**: {hex}",
         "locale": "**Display Language**: {lang_code}"
+    },
+    "buttons": {
+        "embed_color": "Change embed color"
     },
     "header_description": "User settings",
     "page": "TongueBot :3",

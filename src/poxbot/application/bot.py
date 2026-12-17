@@ -5,9 +5,7 @@ from os import getenv
 from time import perf_counter
 
 from discord import (
-    Color,
     DMChannel,
-    Embed,
     Forbidden,
     GroupChannel,
     HTTPException,
@@ -33,6 +31,7 @@ from ..features.text_transform.manager import TextTransformManager
 from ..infrastructure.logger import get_logger
 from ..infrastructure.logger.context import get_request_id, start_request
 from ..infrastructure.logger.tracing import start_span
+from ..persistence.models import SettingsData
 from ..services import (
     AntiSpamManager,
     DatabaseManager,
@@ -43,6 +42,7 @@ from ..services import (
 )
 from ..services.counter import CounterManager
 from ..shared.utils import app_dir
+from ..shared.utils.embed import EmbedFactory
 from ..shared.utils.metrics import get_or_create_metrics
 from ..shared.utils.perf_monitor import PerformanceMonitor
 from .command_tree import ModerationCommandTree
@@ -382,10 +382,10 @@ class PoxBot(commands.AutoShardedBot):
         if title == title_key:
             title = 'Error'
 
-        embed = Embed(
+        embed = EmbedFactory.create(
+            await self.get_embed_color(ctx.author.id),
             title=title,
             timestamp=datetime.now(UTC),
-            color=Color.red(),
         )
         try:
             await ctx.reply(embed=embed)
@@ -483,6 +483,30 @@ class PoxBot(commands.AutoShardedBot):
             if (hasattr(self, 'database') and self.database and self.database.settings)
             else interaction.locale
         )
+
+    async def get_embed_color(self, user_id: int) -> str:
+        settings_database = (
+            getattr(self.database, 'settings', None)
+            if hasattr(self, 'database')
+            else None
+        )
+
+        if settings_database is None:
+            return SettingsData().embed_color
+
+        try:
+            settings = await settings_database.get_settings(user_id)
+        except (SQLAlchemyError, TimeoutError):
+            self.logger.exception(
+                'Failed to resolve embed color for user %s; using default.',
+                user_id,
+            )
+            return SettingsData().embed_color
+
+        if isinstance(settings, SettingsData):
+            return settings.embed_color
+
+        return SettingsData().embed_color
 
     async def _on_tree_error(
         self,
@@ -584,14 +608,14 @@ class PoxBot(commands.AutoShardedBot):
             desc_res = translator.T(embed_desc_key, str(loc), kwargs)
 
             if title_res != embed_title_key or desc_res != embed_desc_key:
-                embed = Embed(
+                embed = EmbedFactory.create(
+                    await self.get_embed_color(interaction.user.id),
                     title=(
                         title_res if title_res != embed_title_key else generic_title
                     ),
                     description=(
                         desc_res if desc_res != embed_desc_key else generic_description
                     ),
-                    color=Color.red(),
                     timestamp=datetime.now(UTC),
                 )
             else:
@@ -610,10 +634,10 @@ class PoxBot(commands.AutoShardedBot):
                     content = text_res
 
         if embed is None and content is None:
-            embed = Embed(
+            embed = EmbedFactory.create(
+                await self.get_embed_color(interaction.user.id),
                 title=generic_title,
                 description=generic_description,
-                color=Color.red(),
                 timestamp=datetime.now(UTC),
             )
 

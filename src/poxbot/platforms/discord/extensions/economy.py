@@ -16,6 +16,7 @@ from ....features.economy.exceptions import (
 )
 from ....features.economy.service import EconomyService
 from ....persistence.database import EconomyDatabase, SettingsDatabase
+from ....shared.utils.embed import EmbedFactory
 
 
 class EconomyCog(commands.Cog):
@@ -27,11 +28,20 @@ class EconomyCog(commands.Cog):
             EconomyService(self.economy) if self.economy is not None else None
         )
 
+    async def _create_error_embed(
+        self,
+        interaction: Interaction,
+        **kwargs,
+    ) -> Embed:
+        embed_color = await self.bot.get_embed_color(interaction.user.id)
+        return EmbedFactory.create(embed_color, **kwargs)
+
     async def _send_database_unavailable(
         self, interaction: Interaction, loc: str | Locale
     ) -> None:
         await interaction.followup.send(
-            embed=Embed(
+            embed=await self._create_error_embed(
+                interaction,
                 title=self.bot.internal_translator.T(
                     'error.embeds.database_not_available.title', loc
                 ),
@@ -39,7 +49,6 @@ class EconomyCog(commands.Cog):
                     'error.embeds.database_not_available.description', loc
                 ),
                 timestamp=interaction.created_at,
-                color=Color.red(),
             ),
         )
 
@@ -346,7 +355,8 @@ class EconomyCog(commands.Cog):
                 )
             except (ItemNotFoundError, ItemUnavailableError):
                 await interaction.followup.send(
-                    embed=Embed(
+                    embed=await self._create_error_embed(
+                        interaction,
                         title=self.bot.internal_translator.T(
                             'command.economy.buy.embeds.item_unavailable.title',
                             loc,
@@ -355,13 +365,13 @@ class EconomyCog(commands.Cog):
                             'command.economy.buy.embeds.item_unavailable.description',
                             loc,
                         ),
-                        color=Color.red(),
                         timestamp=datetime.now(UTC),
                     )
                 )
             except InsufficientBalanceError:
                 await interaction.followup.send(
-                    embed=Embed(
+                    embed=await self._create_error_embed(
+                        interaction,
                         title=self.bot.internal_translator.T(
                             'command.economy.buy.embeds.not_afford.title',
                             loc,
@@ -370,7 +380,6 @@ class EconomyCog(commands.Cog):
                             'command.economy.buy.embeds.not_afford.description',
                             loc,
                         ),
-                        color=Color.red(),
                         timestamp=datetime.now(UTC),
                     ),
                 )
@@ -407,14 +416,14 @@ class EconomyCog(commands.Cog):
         try:
             item_name = await self.economy_service.sell(interaction.user.id, item_id)
         except (ItemNotFoundError, ItemUnavailableError, InsufficientInventoryError):
-            embed = Embed(
+            embed = await self._create_error_embed(
+                interaction,
                 title=self.bot.internal_translator.T(
                     'command.economy.sell.embeds.unable_to_sell.title', loc
                 ),
                 description=self.bot.internal_translator.T(
                     'command.economy.sell.embeds.unable_to_sell.description', loc
                 ),
-                color=Color.red(),
             )
         else:
             embed = Embed(

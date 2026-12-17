@@ -4,6 +4,7 @@ from discord.ext import commands
 from ....application import PoxBot
 from ....features.text_transform.models import TransformerRequest
 from ....persistence.models.contributor import ContributorItem
+from ....shared.utils.embed import EmbedFactory
 
 
 class ContributorsCog(commands.Cog):
@@ -222,7 +223,9 @@ class ContributorsCog(commands.Cog):
             if pic:
                 return await interaction.followup.send(embed=embed, file=pic)
             return await interaction.followup.send(embed=embed)
-        error_embed = Embed(color=Color.red())
+        error_embed = EmbedFactory.create(
+            await self.bot.get_embed_color(interaction.user.id),
+        )
         error_embed.title = self.bot.internal_translator.T(
             'error.embeds.contributor_not_found.title',
             str(loc),

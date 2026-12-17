@@ -9,8 +9,6 @@ from typing import Any
 
 from discord import (
     AllowedMentions,
-    Color,
-    Embed,
     Interaction,
     Message,
     app_commands,
@@ -22,6 +20,7 @@ from pytz import UTC
 from ....application import PoxBot
 from ....persistence.models.guild_settings_v2 import GuildConfigV2
 from ....services.ai import LLMManager
+from ....shared.utils.embed import EmbedFactory
 
 
 class ChatbotCog(commands.Cog):
@@ -277,13 +276,13 @@ class ChatbotCog(commands.Cog):
                     locale = (
                         message.guild.preferred_locale.value if message.guild else 'en'
                     )
-                    embed = Embed(
+                    embed = EmbedFactory.create(
+                        await self.bot.get_embed_color(message.author.id),
                         title=self.bot.internal_translator.T(
                             'error.embeds.generic.title',
                             locale,
                         ),
                         description=str(e),
-                        color=Color.red(),
                     )
 
                     self.bot.logger.exception(

@@ -1,7 +1,19 @@
 {
     "fields": {
+        "bot_info_format": {
+            "label": "**Bot info 表示形式**: {format}",
+            "options": {
+                "code_block": "コードブロック",
+                "components": "インタラクティブ",
+                "embed": "埋め込み"
+            },
+            "placeholder": "Bot info の表示形式を選択"
+        },
         "embed_color": "**埋め込み色**: {hex}",
         "locale": "**表示言語**: {lang_code}"
+    },
+    "buttons": {
+        "embed_color": "埋め込み色を変更"
     },
     "header_description": "ユーザー設定",
     "page": "変なBOT :3",

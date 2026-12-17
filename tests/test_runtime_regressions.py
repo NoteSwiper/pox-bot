@@ -1,9 +1,11 @@
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from discord import NotFound, app_commands
 
 from poxbot.application.bot import PoxBot
+from poxbot.features.roblox.exceptions import RobloxRateLimitError
 from poxbot.platforms.discord.extensions.metrics import OpenTelemetryMetrics
 from poxbot.platforms.discord.extensions.roblox_api import RobloxAPICog
 
@@ -24,10 +26,51 @@ async def test_unknown_interaction_skips_reply():
 
 async def test_short_roblox_queries_skip_search():
     cog = MagicMock()
+    cog._autocomplete_rate_limited_until = 0.0
     cog._client.search_users = AsyncMock(return_value=[])
-    for query in ('', 'a', ' ab ', ' abc '):
+    for query in ('', 'a', ' ab ', 'abc!', 'a' * 21, ' abc '):
         await RobloxAPICog.roblox_username_autocomplete(cog, MagicMock(), query)
     cog._client.search_users.assert_awaited_once_with('abc', limit=25)
+
+
+async def test_roblox_autocomplete_rate_limit_cooldown():
+    cog = MagicMock()
+    cog._autocomplete_rate_limited_until = 0.0
+    cog._client.search_users = AsyncMock(
+        side_effect=RobloxRateLimitError(
+            429,
+            'rate limited',
+            retry_after='2',
+        ),
+    )
+
+    with patch(
+        'poxbot.platforms.discord.extensions.roblox_api.monotonic',
+        return_value=10.0,
+    ):
+        await RobloxAPICog.roblox_username_autocomplete(cog, MagicMock(), 'abc')
+        await RobloxAPICog.roblox_username_autocomplete(cog, MagicMock(), 'abc')
+
+    cog._client.search_users.assert_awaited_once_with('abc', limit=25)
+
+
+async def test_roblox_autocomplete_filters_invalid_usernames():
+    cog = MagicMock()
+    cog._autocomplete_rate_limited_until = 0.0
+    cog._client.search_users = AsyncMock(
+        return_value=[
+            SimpleNamespace(display_name='Valid', username='valid_name'),
+            SimpleNamespace(display_name='Invalid', username='invalid-name'),
+        ],
+    )
+
+    choices = await RobloxAPICog.roblox_username_autocomplete(
+        cog,
+        MagicMock(),
+        'valid',
+    )
+
+    assert [choice.value for choice in choices] == ['valid_name']
 
 
 @pytest.mark.parametrize(('delay', 'level'), [(0.7, 'warning'), (3.5, 'error')])

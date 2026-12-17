@@ -21,6 +21,8 @@ from pytz import UTC
 
 from ....application.bot import PoxBot
 from ....core.cache import cache_manager
+from ....persistence.models import SettingsData
+from ....shared.utils.embed import EmbedFactory
 from ....shared.utils.formats.duration import format_duration
 
 
@@ -491,6 +493,32 @@ class InfoCog(commands.Cog):
             loc,
             {'platform': platform.system()},
         )
+
+        settings = (
+            await self.bot.database.settings.get_settings(interaction.user.id)
+            if (
+                hasattr(self.bot, 'database')
+                and self.bot.database
+                and self.bot.database.settings
+            )
+            else SettingsData()
+        )
+
+        if settings.bot_info_format == 'embed':
+            embed = EmbedFactory.create(
+                settings.embed_color,
+                title=title,
+                description=description,
+            )
+            embed.set_footer(text=footer)
+            await interaction.followup.send(embed=embed)
+            return
+
+        if settings.bot_info_format == 'code_block':
+            await interaction.followup.send(
+                content=f'```text\n{title}\n\n{description}\n\n{footer}\n```',
+            )
+            return
 
         view = DynamicInfoView(
             self,

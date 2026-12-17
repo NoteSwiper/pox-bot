@@ -1,3 +1,6 @@
+import re
+from math import isfinite
+from time import monotonic
 from typing import Any, cast
 
 from discord import Color, Embed, Interaction, app_commands
@@ -9,8 +12,12 @@ from ....features.roblox.client import (
     AvatarType,
     RobloxAPIError,
     RobloxClient,
+    RobloxRateLimitError,
 )
 from ....infrastructure.logger import get_logger
+
+_ROBOLOX_USERNAME_PATTERN = re.compile(r'[A-Za-z0-9_]{3,20}')
+_DEFAULT_AUTOCOMPLETE_RETRY_AFTER = 1.0
 
 
 class RobloxAPICog(commands.Cog):
@@ -22,6 +29,7 @@ class RobloxAPICog(commands.Cog):
             display_name='RobloxAPICog',
         )
         self.bot: PoxBot = bot
+        self._autocomplete_rate_limited_until = 0.0
 
         session = bot.resources.session
 
@@ -306,7 +314,10 @@ class RobloxAPICog(commands.Cog):
         current: str,
     ) -> list[app_commands.Choice[str]]:
         current = current.strip()
-        if len(current) < 3:
+        if not _ROBOLOX_USERNAME_PATTERN.fullmatch(current):
+            return []
+
+        if monotonic() < self._autocomplete_rate_limited_until:
             return []
 
         try:
@@ -314,6 +325,25 @@ class RobloxAPICog(commands.Cog):
                 current,
                 limit=25,
             )
+        except RobloxRateLimitError as exc:
+            try:
+                retry_after = float(exc.retry_after or 0)
+            except ValueError:
+                retry_after = _DEFAULT_AUTOCOMPLETE_RETRY_AFTER
+
+            if not isfinite(retry_after) or retry_after < 0:
+                retry_after = _DEFAULT_AUTOCOMPLETE_RETRY_AFTER
+
+            cooldown = max(
+                retry_after,
+                _DEFAULT_AUTOCOMPLETE_RETRY_AFTER,
+            )
+            self._autocomplete_rate_limited_until = monotonic() + cooldown
+            self.logger.warning(
+                'Roblox username autocomplete rate limited for %.2f seconds',
+                cooldown,
+            )
+            return []
         except Exception as exc:
             self.logger.warning(
                 'Roblox username autocomplete failed: %s',
@@ -327,6 +357,7 @@ class RobloxAPICog(commands.Cog):
                 value=user.username,
             )
             for user in users[:25]
+            if _ROBOLOX_USERNAME_PATTERN.fullmatch(user.username)
         ]
 
     @user_commands.command(

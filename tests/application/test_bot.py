@@ -15,6 +15,7 @@ from discord.ext import commands
 from sqlalchemy.exc import SQLAlchemyError
 
 from poxbot.application import ApplicationContext, PoxBot
+from poxbot.persistence.models import SettingsData
 
 
 @pytest.fixture
@@ -132,6 +133,36 @@ async def test_tree_error_uses_safe_fallback_if_locale_and_translation_are_missi
     assert sent_embed.title == 'Error'
     assert 'Something went wrong' in sent_embed.description
     assert 'private traceback details' not in sent_embed.description
+
+
+@pytest.mark.asyncio
+async def test_tree_error_uses_user_embed_color(bot):
+    bot.get_locale = AsyncMock(return_value='en')
+    bot.database.settings = MagicMock()
+    bot.database.settings.get_settings = AsyncMock(
+        return_value=SettingsData(embed_color='#112233'),
+    )
+    bot.internal_translator.T.side_effect = lambda key, *_args, **_kwargs: key
+    bot.try_return_error = AsyncMock()
+
+    interaction = MagicMock(spec=Interaction)
+    interaction.type = InteractionType.application_command
+    interaction.command.qualified_name = 'test command'
+    interaction.user.id = 123
+    interaction.user.mention = '<@123>'
+    interaction.locale = 'en-US'
+
+    await bot._on_tree_error(
+        interaction,
+        app_commands.CommandInvokeError(
+            MagicMock(),
+            RuntimeError('private traceback details'),
+        ),
+    )
+
+    sent_embed = bot.try_return_error.call_args.kwargs['embed']
+    assert sent_embed.color is not None
+    assert sent_embed.color.value == 0x112233
 
 
 @pytest.mark.asyncio
