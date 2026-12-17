@@ -14,11 +14,11 @@ class TaskManager:
         )
         self.tasks: set[asyncio.Task[Any]] = set()
 
-    def create(
+    def create[T](
         self,
         name: str,
-        coro: Coroutine[Any, Any, Any],
-    ) -> asyncio.Task[Any]:
+        coro: Coroutine[Any, Any, T],
+    ) -> asyncio.Task[T]:
         task = asyncio.create_task(coro, name=name)
         self.tasks.add(task)
 
@@ -66,8 +66,9 @@ class TaskManager:
             if task.get_name() == name:
                 task.cancel()
 
-    async def cancell_all(self) -> None:
-        tasks = tuple(self.tasks)
+    async def cancel_all(self) -> None:
+        current_task = asyncio.current_task()
+        tasks = tuple(task for task in self.tasks if task is not current_task)
 
         for task in tasks:
             task.cancel()
