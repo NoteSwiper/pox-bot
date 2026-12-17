@@ -3,6 +3,7 @@ import cProfile
 import gc
 from datetime import datetime
 from os import getenv
+from time import perf_counter
 
 from discord import (
     Color,
@@ -177,17 +178,19 @@ class PoxBot(commands.AutoShardedBot):
         if database is None:
             return False
 
-        now = datetime.now(UTC).timestamp()
-        entries = await database.get_moderation_entries(
-            item_type='user',
+        started = perf_counter()
+        banned = await database.is_user_restricted(
+            user_id,
             item_scope=-2,
         )
-
-        return any(
-            entry.value == str(user_id)
-            and (entry.expires_at is None or entry.expires_at > now)
-            for entry in entries
-        )
+        
+        elapsed = perf_counter() - started
+        if elapsed >= 0.25:
+            self.logger.warning(
+                'Slow bot ban check: %.0f ms',
+                elapsed * 1000,
+            )
+        return banned
 
     async def _check_prefix_botban(
         self,
@@ -477,6 +480,11 @@ class PoxBot(commands.AutoShardedBot):
             if interaction.command
             else 'unknown command'
         )
+
+        cause = getattr(error, 'original', None) or error.__cause__ or error
+        if isinstance(cause, NotFound) and cause.code == 10062:
+            self.logger.warning('Unknown interaction for /%s (10062)', cmd_name)
+            return
 
         try:
             loc = await self.get_locale(interaction)

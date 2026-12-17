@@ -159,7 +159,7 @@ class GuildLogsCog(commands.Cog):
 
     @group.command(
         name='channel',
-        description=app_commands.locale_str('command.logs.channel'),
+        description=app_commands.locale_str('command.logs.channel.description'),
     )
     @app_commands.describe(
         channel=app_commands.locale_str('command.logs.channel.parameters.channel')

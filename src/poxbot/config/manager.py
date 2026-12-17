@@ -19,7 +19,7 @@ def _merge_config(defaults: dict[str, Any], user: dict[str, Any]) -> dict[str, A
             merged[key] = value
         elif isinstance(defaults[key], dict) and isinstance(value, dict):
             merged[key] = _merge_config(defaults[key], value)
-        elif value is None or not value or value == []:
+        elif value is None:
             continue
         else:
             merged[key] = value

@@ -36,6 +36,8 @@ class FastAPIManager:
             self.app,
             host=self.host,
             port=self.port,
+            # Reconfiguring logging can block on a busy bot handler.
+            log_config=None,
             log_level='warning',
             loop='asyncio',
         )

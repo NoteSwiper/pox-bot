@@ -1,7 +1,8 @@
+import asyncio
 import re
 from abc import ABC
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path as StdPath
 from time import perf_counter
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -131,7 +132,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
     def _query_label(query: str) -> str:
         match = re.match(
             r'\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|'
-            r'TRUNCATE|PRAGMA\WITH)\b',
+            r'TRUNCATE|PRAGMA|WITH)\b',
             query,
             flags=re.IGNORECASE,
         )
@@ -205,7 +206,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
         span_context = (
             metrics_mgr.span_async('bot_database_run_query', query=query_label)
             if metrics_mgr
-            else asynccontextmanager(lambda: (yield))()
+            else nullcontext()
         )
 
         async with span_context:
@@ -299,17 +300,39 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
             {id(engine): engine for engine in cls._engines.values()}.values()
         )
 
+        if not engines:
+            return
+
         cls._engines.clear()
 
+        disposal = asyncio.gather(
+            *(engine.dispose() for engine in engines),
+            return_exceptions=True,
+        )
+
+        cancellation_requested = False
+
+        try:
+            results = await asyncio.shield(disposal)
+        except asyncio.CancelledError:
+            cancellation_requested = True
+
+            results = await disposal
+        
         disposed = 0
         failed = 0
 
-        for engine in engines:
-            try:
-                await engine.dispose()
-            except Exception:
+        for result in results:
+            if isinstance(result, BaseException):
                 failed += 1
-                logger.exception('Failed to dispose database engine.')
+                logger.error(
+                    'Failed to dispose database engine.',
+                    exc_info=(
+                        type(result),
+                        result,
+                        result.__traceback__,
+                    ),
+                )
             else:
                 disposed += 1
 
@@ -318,6 +341,9 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
             disposed,
             failed,
         )
+
+        if cancellation_requested:
+            raise asyncio.CancelledError
 
     async def close(self):
         """Dispose of shared database engines."""

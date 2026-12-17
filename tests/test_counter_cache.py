@@ -1,12 +1,12 @@
 import asyncio
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, create_autospec
 
 import discord
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from poxbot.application import PoxBot
 from poxbot.core.cache import Cache
 from poxbot.persistence.database.metrics import MetricsDatabase, MetricsORM
 from poxbot.services.counter import CounterManager
@@ -19,11 +19,17 @@ def test_cache_edges():
         cache.set(1, 1)
         cache.set(2, 2, priority=5)
         cache.set(3, 3, ttl=0)
-        assert cache.get_rear()['priority'] == 5
-        assert cache.get_front()['value'] == 1
+        rear = cache.get_rear()
+        front = cache.get_front()
+        assert rear is not None
+        assert rear['priority'] == 5
+        assert front is not None
+        assert front['value'] == 1
         assert cache.get_count() == 2
         cache.get(1)
-        assert cache.get_front()['value'] == 2
+        front = cache.get_front()
+        assert front is not None
+        assert front['value'] == 2
         cache.clear()
         assert cache.get_rear() is None
 
@@ -34,8 +40,11 @@ async def test_batch():
     db.async_session = async_sessionmaker(db.engine)
     try:
         async with db.engine.begin() as conn:
-            await conn.run_sync(MetricsORM.__table__.create)
-        manager = CounterManager(SimpleNamespace(database=SimpleNamespace(metrics=db)))
+            table = MetricsORM.metadata.tables[MetricsORM.__tablename__]
+            await conn.run_sync(table.create)
+        bot = create_autospec(PoxBot, instance=True)
+        bot.database = Mock(metrics=db)
+        manager = CounterManager(bot)
         guild = Mock(spec=discord.Guild, id=12)
         dm = Mock(spec=discord.DMChannel, id=13)
         manager.increment_guild(guild, 2)
@@ -62,7 +71,9 @@ async def test_batch():
 
 async def test_pending_events():
     db = AsyncMock()
-    manager = CounterManager(SimpleNamespace(database=SimpleNamespace(metrics=db)))
+    bot = create_autospec(PoxBot, instance=True)
+    bot.database = Mock(metrics=db)
+    manager = CounterManager(bot)
     manager.increment_interaction(9, 2)
     db.increment_many.side_effect = RuntimeError('offline')
     with pytest.raises(RuntimeError, match='offline'):

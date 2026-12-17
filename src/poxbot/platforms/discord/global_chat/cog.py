@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import suppress
 from datetime import datetime
 from typing import Literal
 
@@ -15,7 +17,7 @@ from discord import (
     Thread,
     app_commands,
 )
-from discord.ext import commands
+from discord.ext import commands, tasks
 from pytz import UTC
 
 from poxbot.application import PoxBot
@@ -32,12 +34,6 @@ from .utils import _find_emojis, _is_emoji_spam
 
 
 class GlobalChatCog(commands.Cog):
-    group = app_commands.Group(
-        name='globalchat',
-        description=app_commands.locale_str('command.global_chat.description'),
-        guild_only=True,
-    )
-
     def __init__(
         self,
         bot: PoxBot,
@@ -53,6 +49,35 @@ class GlobalChatCog(commands.Cog):
         self.review_commands = GlobalChatReviewCommands(bot, service)
         self.status_commands = GlobalChatStatusCommands(bot, service)
         self.whitelist_commands = GlobalChatWhitelistCommands(bot, service)
+
+    group = app_commands.Group(
+        name='globalchat',
+        description=app_commands.locale_str('command.global_chat.description'),
+        guild_only=True,
+    )
+
+    async def cog_load(self) -> None:
+        self.cleanup_antispam.start()
+
+    async def cog_unload(self) -> None:
+        task = self.cleanup_antispam.get_task()
+        self.cleanup_antispam.cancel()
+
+        if task is not None:
+            with suppress(asyncio.CancelledError):
+                await task
+
+    @tasks.loop(seconds=30)
+    async def cleanup_antispam(self) -> None:
+        self.bot.spam.cleanup()
+
+        for guild_id, manager in tuple(
+            self.service.antispam_managers.items()
+        ):
+            manager.cleanup()
+
+            if not manager.user_message_timestamps:
+                del self.service.antispam_managers[guild_id]
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):

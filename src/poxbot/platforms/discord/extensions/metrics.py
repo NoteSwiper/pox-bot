@@ -24,6 +24,10 @@ class OpenTelemetryMetrics(commands.Cog):
 
                 if lag > self._max_lag:
                     self._max_lag = lag
+                if lag >= 3.0:
+                    self.bot.logger.error('Severe event loop lag: %.0f ms', lag * 1000)
+                elif lag >= 0.5:
+                    self.bot.logger.warning('Event loop lag: %.0f ms', lag * 1000)
             except asyncio.CancelledError:
                 break
             except Exception:
@@ -209,7 +213,7 @@ class OpenTelemetryMetrics(commands.Cog):
             )
 
     async def record_latency_per_shard(self):
-        for _id, latency in self.bot.latencies:
+        for shard_id, latency in self.bot.latencies:
             if math.isinf(latency) or math.isnan(latency):
                 continue
 
@@ -222,7 +226,7 @@ class OpenTelemetryMetrics(commands.Cog):
                     ),
                     value=latency,
                     labels={
-                        'shard_id': str(id),
+                        'shard_id': str(shard_id),
                     },
                 )
 

@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import logging
 from importlib.metadata import version
+from os import getenv
 
 from .bootstrap import Bootstrap
 from .infrastructure.logger import shutdown_logging
@@ -11,6 +12,11 @@ __version__ = version('pox-bot')
 
 async def main(bootstrap: Bootstrap):
     """Run the bot runtime lifecycle and optional Textual dashboard."""
+    if getenv('POXBOT_ASYNCIO_DEBUG') == '1':
+        loop = asyncio.get_running_loop()
+        loop.set_debug(True)
+        loop.slow_callback_duration = 0.25
+
     context = await bootstrap.create_context()
     dashboard = context.dashboard
     dashboard_task = None

@@ -305,7 +305,8 @@ class RobloxAPICog(commands.Cog):
         _interaction: Interaction,
         current: str,
     ) -> list[app_commands.Choice[str]]:
-        if not current.strip():
+        current = current.strip()
+        if len(current) < 3:
             return []
 
         try:

@@ -7,6 +7,12 @@ from discord.ext import commands
 from pytz import UTC
 
 from ....application import PoxBot
+from ....features.economy.exceptions import (
+    InsufficientBalanceError,
+    ItemNotFoundError,
+    ItemUnavailableError,
+)
+from ....features.economy.service import EconomyService
 from ....persistence.database import EconomyDatabase, SettingsDatabase
 
 
@@ -15,6 +21,7 @@ class EconomyCog(commands.Cog):
         self.bot = bot
         self.economy: EconomyDatabase | None = bot.database.economy
         self.settings: SettingsDatabase | None = bot.database.settings
+        self.economy_service = EconomyService(self.economy)
 
     group = app_commands.Group(
         name='economy',
@@ -358,77 +365,77 @@ class EconomyCog(commands.Cog):
         name='buy',
         description=app_commands.locale_str('command.economy.buy.description'),
     )
-    async def buy_items(self, interaction: Interaction, item_id: str):
+    async def buy_items(self, interaction: Interaction, item_id: str) -> None:
         await interaction.response.defer()
 
         loc = await self.bot.get_locale(interaction)
 
-        embed = Embed()
-
         if self.economy:
-            user = await self.economy.get_user(interaction.user.id)
-            item = await self.economy.get_item(item_id)
-
-            if not item or not item.price:
-                embed.title = self.bot.internal_translator.T(
-                    'command.economy.buy.embeds.item_unavailable.title',
-                    loc,
+            try:
+                result = await self.economy_service.purchase(
+                    user_id=interaction.user.id,
+                    item_id=item_id,
                 )
-                embed.description = self.bot.internal_translator.T(
-                    'command.economy.buy.embeds.item_unavailable.description',
-                    loc,
+            except (ItemNotFoundError, ItemUnavailableError):
+                await interaction.followup.send(
+                    embed=Embed(
+                        title=self.bot.internal_translator.T(
+                            'command.economy.buy.embeds.item_unavailable.title',
+                            loc,
+                        ),
+                        description=self.bot.internal_translator.T(
+                            'command.economy.buy.embeds.item_unavailable.description',
+                            loc,
+                        ),
+                        color=Color.red(),
+                        timestamp=datetime.now(UTC),
+                    )
                 )
-                embed.color = Color.red()
-
-                return await interaction.followup.send(embed=embed)
-            if user.wallet < item.price:
-                embed.title = self.bot.internal_translator.T(
-                    'command.economy.buy.embeds.not_afford.title',
-                    loc,
+            except InsufficientBalanceError:
+                await interaction.followup.send(
+                    embed=Embed(
+                        title=self.bot.internal_translator.T(
+                            'command.economy.buy.embeds.not_afford.title',
+                            loc,
+                        ),
+                        description=self.bot.internal_translator.T(
+                            'command.economy.buy.embeds.not_afford.description',
+                            loc,
+                        ),
+                        color=Color.red(),
+                        timestamp=datetime.now(UTC),
+                    ),
                 )
-                embed.description = self.bot.internal_translator.T(
-                    'command.economy.buy.embeds.not_afford.description',
-                    loc,
+            else:
+                await interaction.followup.send(
+                    embed=Embed(
+                        title=self.bot.internal_translator.T(
+                            'command.economy.buy.embeds.purchased.title',
+                            loc,
+                        ),
+                        description=self.bot.internal_translator.T(
+                            'command.economy.buy.embeds.purchased.description',
+                            loc,
+                            {'item_name': result.item_name},
+                        ),
+                        color=Color.green(),
+                    ),
                 )
-                embed.color = Color.red()
-
-                return await interaction.followup.send(embed=embed)
-
-            user.wallet -= item.price
-            await self.economy.save_user(user)
-            await self.economy.modify_inventory(user.user_id, item_id, 1)
-            await self.economy.log_tx(
-                user.user_id,
-                'purchase',
-                -item.price,
-                f'Bought {item.name}',
-            )
-
-            embed.title = self.bot.internal_translator.T(
-                'command.economy.buy.embeds.purchased.title',
-                loc,
-            )
-            embed.description = self.bot.internal_translator.T(
-                'command.economy.buy.embeds.purchased.description',
-                loc,
-                {'item_name': item.name},
-            )
-            embed.color = Color.green()
-
-            await interaction.followup.send(embed=embed)
         else:
-            embed.title = self.bot.internal_translator.T(
-                'error.embeds.database_not_available.title',
-                loc,
+            await interaction.followup.send(
+                embed=Embed(
+                    title=self.bot.internal_translator.T(
+                        'error.embeds.database_not_available.title',
+                        loc,
+                    ),
+                    description=self.bot.internal_translator.T(
+                        'error.embeds.database_not_available.description',
+                        loc,
+                    ),
+                    timestamp=datetime.now(UTC),
+                    color=Color.red(),
+                ),
             )
-            embed.description = self.bot.internal_translator.T(
-                'error.embeds.database_not_available.description',
-                loc,
-            )
-            embed.timestamp = datetime.now(UTC)
-            embed.color = Color.red()
-
-            return interaction.followup.send(embed=embed)
 
     @group.command(
         name='sell',

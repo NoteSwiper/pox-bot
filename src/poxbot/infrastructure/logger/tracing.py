@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from functools import wraps
 
 from opentelemetry import trace
 
@@ -19,10 +20,12 @@ def start_span(name: str):
         except Exception as e:
             span.record_exception(e)
             span.set_status(trace.Status(trace.StatusCode.ERROR))
+            raise
 
 
 def traced(name: str):
     def decorator(fn):
+        @wraps(fn)
         async def wrapper(*args, **kwargs):
             with start_span(name):
                 return await fn(*args, **kwargs)

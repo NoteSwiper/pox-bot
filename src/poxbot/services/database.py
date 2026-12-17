@@ -67,10 +67,24 @@ class DatabaseManager:
                 value=value,
             )
 
-    async def _batch_call(self, method_name: str):
-        await asyncio.gather(
-            *(getattr(database, method_name)() for database in self.databases),
-        )
+    async def _batch_call(self, method_name: str) -> None:
+        tasks = [
+            asyncio.create_task(getattr(database, method_name)())
+            for database in self.databases
+        ]
+
+        if not tasks:
+            return
+
+        try:
+            await asyncio.gather(*tasks)
+        except BaseException:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
 
     @traced('db.connect')
     async def connect(self):
@@ -117,44 +131,53 @@ class DatabaseManager:
             await self._batch_call('connect')
             await self._batch_call('setup')
 
-        if self.bot.metrics:
-            async with self.bot.metrics.span_async(
-                'bot_database_connect',
-                component='database',
-                dsn=self.dsn,
-            ):
+        try:
+            if self.bot.metrics:
+                async with self.bot.metrics.span_async(
+                    'bot_database_connect',
+                    component='database',
+                ):
+                    await _do_connect()
+            else:
                 await _do_connect()
-        else:
-            await _do_connect()
 
-        self.loaded = True
+            init_duration = perf_counter() - start_time
 
-        init_duration = perf_counter() - start_time
-
-        self.bot.logger.info(
-            'Initialized %d database components in %.2f seconds.',
-            len(self.databases),
-            init_duration,
-        )
-
-        if self.bot.metrics:
-            self.bot.metrics.record_histogram(
-                name='bot_database_init_duration_seconds',
-                description=(
-                    'The total initialization and setup duration '
-                    'of all database components in seconds'
-                ),
-                value=init_duration,
+            self.bot.logger.info(
+                'Initialized %d database components in %.2f seconds.',
+                len(self.databases),
+                init_duration,
             )
 
-        await self._set_status_gauge(1.0)
+            if self.bot.metrics:
+                self.bot.metrics.record_histogram(
+                    name='bot_database_init_duration_seconds',
+                    description=(
+                        'The total initialization and setup duration '
+                        'of all database components in seconds'
+                    ),
+                    value=init_duration,
+                )
+
+            await self._set_status_gauge(1.0)
+            
+            self.loaded = True
+        except BaseException:
+            try:
+                await self.close()
+            except BaseException:
+                self.bot.logger.exception(
+                    'Failed to clean up database resources'
+                    'after initialization failure.',
+                )
+
+            raise
 
     async def close(self):
-        if not self.loaded:
-            return
-
-        await BaseDatabase.dispose_engines(self.bot.logger)
-
         self.loaded = False
 
-        await self._set_status_gauge(0.0)
+        try:
+            await BaseDatabase.dispose_engines(self.bot.logger)
+        finally:
+            await self._set_status_gauge(0.0)
+

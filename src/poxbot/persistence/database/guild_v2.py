@@ -86,6 +86,54 @@ class GuildSettingsDatabase(BaseDatabase):
 
         reason = entry.get('reason')
         return [str(reason)] if reason else []
+    
+    async def is_user_restricted(
+        self,
+        user_id: int,
+        *,
+        item_scope: int,
+    ) -> bool:
+        cache_key = f'moderation_user_index:{item_scope}'
+        expirations: dict[str, float | None] | None = (
+            self._moderation_entries_cache.get(cache_key)
+        )
+
+        if expirations is None:
+            async with self.async_session() as session:
+                statement = select(
+                    ModerationEntry.value,
+                    ModerationEntry.expires_at,
+                ).where(
+                    ModerationEntry.item_type == 'user',
+                    ModerationEntry.item_scope == item_scope,
+                )
+                result = await session.execute(statement)
+
+                expirations = {}
+                for value, expires_at in result:
+                    if value not in expirations:
+                        expirations[value] = expires_at
+                        continue
+
+                    previous = expirations[value]
+                    if previous is not None:
+                        expirations[value] = (
+                            None
+                            if expires_at is None
+                            else max(previous, expires_at)
+                        )
+
+            self._moderation_cache_key.set(cache_key, expirations)
+        
+        target = str(user_id)
+        if target not in expirations:
+            return False
+        
+        expires_at = expirations[target]
+        return (
+            expires_at is None
+            or expires_at > datetime.now(UTC).timestamp()
+        )
 
     async def _migrate_legacy_moderation_entries(self) -> None:
         """Move blacklist arrays out of guild_settings.config atomically."""

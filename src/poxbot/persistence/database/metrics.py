@@ -66,7 +66,7 @@ class MetricsDatabase(BaseDatabase):
                 counts.items(), key=lambda item: (item[0][0].name, item[0][1])
             )
         ]
-        table = MetricsORM.__table__
+        table = MetricsORM.metadata.tables[MetricsORM.__tablename__]
         if dialect == 'mysql':
             insert = mysql_insert(table)
             statement = insert.on_duplicate_key_update(

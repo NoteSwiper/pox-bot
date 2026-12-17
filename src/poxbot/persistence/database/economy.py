@@ -48,6 +48,8 @@ class EconomyDatabase(BaseDatabase):
         async with self.async_session() as session, session.begin():
             await session.merge(user)
 
+        self.invalidate_user(user.user_id)
+
     async def get_shop_items(self) -> list[EconomyItem]:
         async with self.async_session() as session:
             result = await session.execute(

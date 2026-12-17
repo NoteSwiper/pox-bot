@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import asynccontextmanager, contextmanager
+from threading import RLock
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -150,9 +151,13 @@ class Metrics:
 
         self._dynamic_counters: dict[str, OTelCounterProxy] = {}
         self._dynamic_gauges: dict[str, Any] = {}
+        self._gauge_lock = RLock()
         self._gauge_values: dict[
-            tuple[str, frozenset[tuple[str, Any]]],
-            tuple[int | float, dict[str, Any]],
+            str,
+            dict[
+                frozenset[tuple[str, str]],
+                tuple[int | float, dict[str, str]],
+            ],
         ] = {}
         self._dynamic_histograms: dict[str, Any] = {}
         self._prometheus_server_started = False
@@ -194,10 +199,8 @@ class Metrics:
                 name,
                 description,
             )
-        if labels:
-            self._dynamic_counters[name].labels(**labels).inc(amount)
-        else:
-            self._dynamic_counters[name].inc(amount)
+
+        self._dynamic_counters[name].add(amount, attributes=labels)
 
     def set_gauge(
         self,
@@ -206,26 +209,28 @@ class Metrics:
         value: int | float,
         labels: dict[str, str] | None = None,
     ):
-        attributes_key = frozenset(labels.items()) if labels else frozenset()
-        self._gauge_values[name, attributes_key] = (value, labels or {})
+        attributes = dict(labels or {})
+        attributes_key = frozenset(attributes.items())
 
-        if name not in self._dynamic_gauges:
+        with self._gauge_lock:
+            series = self._gauge_values.setdefault(name, {})
+            series[attributes_key] = (value, attributes)
 
-            def create_fallback(gauge_name=name):
+            if name not in self._dynamic_gauges:
                 def callback(options: Any) -> list[metrics.Observation]:
+                    with self._gauge_lock:
+                        snapshot = tuple(series.values())
+
                     return [
                         metrics.Observation(val, attrs)
-                        for (g_name, _), (val, attrs) in self._gauge_values.items()
-                        if g_name == gauge_name
+                        for val, attrs in snapshot
                     ]
 
-                return callback
-
-            self._dynamic_gauges[name] = self.meter.create_observable_gauge(
-                name,
-                description=description,
-                callbacks=[create_fallback()],
-            )
+                self._dynamic_gauges[name] = self.meter.create_observable_gauge(
+                    name,
+                    description=description,
+                    callbacks=[callback],
+                )
 
     def gauge(self, name: str, description: str = '') -> OTelGaugeProxy:
         return OTelGaugeProxy(self, name, description)
