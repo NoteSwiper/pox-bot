@@ -54,6 +54,29 @@ uv run pytest
 
 When fixing a bug or adding a feature, add or update tests when practical.
 
+## Cache inspection
+
+Every live `poxbot.core.cache.Cache` automatically registers with `cache_manager`.
+The info command's cached-values field shows the combined number of unexpired
+entries in these caches, including disk-only entries. Each key is counted once per
+cache even when it exists in both memory and disk. Separate cache instances are
+counted separately, including instances sharing a disk directory. Closed or
+garbage-collected caches are excluded; untracked dictionaries and Discord's own
+caches are not included.
+
+```python
+from poxbot.core.cache import cache_manager
+
+total_items = cache_manager.get_count()
+per_cache = cache_manager.snapshot()
+```
+
+Snapshots include each cache's ID, namespace, directory, memory count, disk count,
+and combined count. Inspection scans and deserializes disk cache files on demand;
+use `await asyncio.to_thread(cache_manager.snapshot)` in async code. Counts are
+sampled per cache, rather than as one atomic snapshot of the entire process.
+The existing `Cache.get_count()` still counts only in-memory entries.
+
 ## Pull Requests
 
 Before opening a pull request:
