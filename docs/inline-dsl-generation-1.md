@@ -107,7 +107,9 @@ Replace the current character with `@` when the next character is `?`;
 otherwise replace `s` with `$` and `i` with `1`:
 
 ```python
-'@' if next_char == '?' else ('$' if char.lower() == 's' else ('1' if char.lower() == 'i' else char))
+'@' if next_char == '?' else (
+    '$' if char.lower() == 's' else ('1' if char.lower() == 'i' else char)
+)
 ```
 
 ## Errors and limits

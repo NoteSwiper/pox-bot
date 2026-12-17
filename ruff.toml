@@ -54,6 +54,7 @@ preview = true
 "cogs-legacy/**" = ["ALL"]
 "src/poxbot/platforms/discord/extensions/*" = ["D", "implicit-return"]
 "dev_scripts/**" = ["print"]
+"alembic/versions/**" = ["ALL"]
 
 [lint.pycodestyle]
 max-doc-length = 128

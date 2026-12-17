@@ -82,7 +82,7 @@ class DatabaseManager:
             for task in tasks:
                 if not task.done():
                     task.cancel()
-            
+
             await asyncio.gather(*tasks, return_exceptions=True)
             raise
 
@@ -160,7 +160,7 @@ class DatabaseManager:
                 )
 
             await self._set_status_gauge(1.0)
-            
+
             self.loaded = True
         except BaseException:
             try:
@@ -180,4 +180,3 @@ class DatabaseManager:
             await BaseDatabase.dispose_engines(self.bot.logger)
         finally:
             await self._set_status_gauge(0.0)
-

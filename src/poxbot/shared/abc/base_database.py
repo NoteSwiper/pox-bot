@@ -318,7 +318,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
             cancellation_requested = True
 
             results = await disposal
-        
+
         disposed = 0
         failed = 0
 

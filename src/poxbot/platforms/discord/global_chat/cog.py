@@ -71,9 +71,7 @@ class GlobalChatCog(commands.Cog):
     async def cleanup_antispam(self) -> None:
         self.bot.spam.cleanup()
 
-        for guild_id, manager in tuple(
-            self.service.antispam_managers.items()
-        ):
+        for guild_id, manager in tuple(self.service.antispam_managers.items()):
             manager.cleanup()
 
             if not manager.user_message_timestamps:

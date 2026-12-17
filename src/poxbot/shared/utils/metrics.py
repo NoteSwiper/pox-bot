@@ -217,14 +217,12 @@ class Metrics:
             series[attributes_key] = (value, attributes)
 
             if name not in self._dynamic_gauges:
+
                 def callback(options: Any) -> list[metrics.Observation]:
                     with self._gauge_lock:
                         snapshot = tuple(series.values())
 
-                    return [
-                        metrics.Observation(val, attrs)
-                        for val, attrs in snapshot
-                    ]
+                    return [metrics.Observation(val, attrs) for val, attrs in snapshot]
 
                 self._dynamic_gauges[name] = self.meter.create_observable_gauge(
                     name,

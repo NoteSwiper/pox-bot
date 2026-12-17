@@ -176,6 +176,14 @@ class PoxBot(commands.AutoShardedBot):
         self.tree.on_error = self._on_tree_error
 
     async def is_bot_banned(self, user_id: int) -> bool:
+        """Check if specified user by ID has been banned from using bot.
+
+        Args:
+            user_id: The user ID to check.
+
+        Returns:
+            Boolean. Returns True if user has banned from using bot.
+        """
         database = self.database.guild
         if database is None:
             return False
@@ -212,7 +220,11 @@ class PoxBot(commands.AutoShardedBot):
         return False
 
     async def try_return_error(self, interaction: Interaction, **kwargs):
-        """Send a message with detection of response if already respond."""
+        """Send a message with detection of response if already respond.
+
+        Args:
+            interaction: The discord interaction object.
+        """
         try:
             if interaction.response.is_done():
                 return await interaction.followup.send(**kwargs)
