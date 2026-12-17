@@ -12,6 +12,7 @@ from .backends.disk import DiskBackend
 from .backends.memory import MemoryBackend
 from .entry import CacheEntry
 from .protocols import CacheBackend, CacheKey, Serializer
+from .registry import CacheStats, cache_manager
 from .serializers import OrjsonSerializer
 
 T = TypeVar('T')
@@ -78,6 +79,8 @@ class Cache:
             )
             self._disk = disk
             self.directory = disk.directory
+
+        cache_manager.register(self)
 
     @staticmethod
     def _validate_ttl(ttl: float | None) -> None:
@@ -268,6 +271,24 @@ class Cache:
             self._ensure_open()
             return self._memory.live_count()
 
+    def inspect(self) -> CacheStats | None:
+        """Count live keys across both tiers, or return None after closing."""
+        with self._lock:
+            if self._closed:
+                return None
+
+            self._memory.live_count()
+            memory_keys = {key for key, _ in self._memory.snapshot()}
+            disk_keys = self._disk.live_keys() if self._disk is not None else set()
+            return CacheStats(
+                cache_id=id(self),
+                namespace=self.namespace,
+                directory=self.directory,
+                memory_items=len(memory_keys),
+                disk_items=len(disk_keys),
+                total_items=len(memory_keys | disk_keys),
+            )
+
     def _peek(self, *, rear: bool) -> dict[str, object] | None:
         with self._lock:
             self._ensure_open()
@@ -286,6 +307,7 @@ class Cache:
                 return
 
             self._closed = True
+            cache_manager.unregister(self)
             self._memory.clear()
 
             if self._temporary_directory is not None:

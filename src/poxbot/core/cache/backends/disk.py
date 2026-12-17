@@ -40,7 +40,10 @@ class DiskBackend:
             path.unlink(missing_ok=True)
 
     def get_entry(self, key: CacheKey) -> CacheEntryType | None:
-        path = self._path_for(key)
+        result = self._read_entry(self._path_for(key))
+        return result[1] if result is not None else None
+
+    def _read_entry(self, path: Path) -> tuple[CacheKey, CacheEntry] | None:
 
         try:
             payload = path.read_bytes()
@@ -53,10 +56,14 @@ class DiskBackend:
             if not isinstance(record, dict):
                 raise ValueError('Invalid cache record')
 
+            key = record.get('key')
+            if not isinstance(key, (str, int)) or isinstance(key, bool):
+                raise ValueError('Invalid cache key')
+
             if (
                 record.get('version') != _CACHE_FORMAT_VERSION
-                or record.get('key') != key
                 or record.get('key_type') != type(key).__qualname__
+                or path != self._path_for(key)
                 or 'value' not in record
             ):
                 raise ValueError('Incompatible cache record')
@@ -82,7 +89,7 @@ class DiskBackend:
             if isinstance(priority, bool) or not isinstance(priority, int):
                 raise ValueError('Invalid cache priority')
 
-            return CacheEntry(
+            return key, CacheEntry(
                 value=record['value'],
                 stored_at=float(stored_at),
                 expires_at=(float(expires_at) if expires_at is not None else None),
@@ -92,6 +99,16 @@ class DiskBackend:
         except Exception:
             self._discard(path)
             return None
+
+    def live_keys(self) -> set[CacheKey]:
+        keys: set[CacheKey] = set()
+        for path in self.directory.glob('*.cache'):
+            result = self._read_entry(path)
+            if result is not None:
+                key, entry = result
+                if not entry.is_expired():
+                    keys.add(key)
+        return keys
 
     def set_entry(
         self,

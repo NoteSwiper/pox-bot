@@ -9,6 +9,7 @@ from ...persistence.models.economy_orm import (
 )
 from .exceptions import (
     InsufficientBalanceError,
+    InsufficientInventoryError,
     InvalidAmountError,
     ItemNotFoundError,
     ItemUnavailableError,
@@ -90,3 +91,45 @@ class EconomyService:
         self.database.invalidate_user(user_id)
 
         return result
+
+    async def sell(self, user_id: int, item_id: str) -> str:
+        async with self.database.async_session() as session, session.begin():
+            item = await session.get(EconomyItem, item_id)
+            if item is None:
+                raise ItemNotFoundError(item_id)
+            if item.price is None or item.price <= 0:
+                raise ItemUnavailableError(item_id)
+
+            user = await session.scalar(
+                select(EconomyUser)
+                .where(EconomyUser.user_id == user_id)
+                .with_for_update()
+            )
+            inventory = await session.scalar(
+                select(EconomyInventory)
+                .where(
+                    EconomyInventory.user_id == user_id,
+                    EconomyInventory.item_id == item_id,
+                )
+                .with_for_update()
+            )
+            if user is None or inventory is None or inventory.quantity <= 0:
+                raise InsufficientInventoryError(item_id)
+
+            inventory.quantity -= 1
+            if inventory.quantity == 0:
+                await session.delete(inventory)
+
+            user.wallet += item.price
+            session.add(
+                EconomyTransaction(
+                    user_id=user_id,
+                    tx_type='sale',
+                    amount=item.price,
+                    description=f'Sold {item.name}',
+                )
+            )
+            item_name = item.name
+
+        self.database.invalidate_user(user_id)
+        return item_name

@@ -20,6 +20,7 @@ from discord.ui import Select
 from pytz import UTC
 
 from ....application.bot import PoxBot
+from ....core.cache import cache_manager
 from ....shared.utils.formats.duration import format_duration
 
 
@@ -256,12 +257,14 @@ class DynamicInfoView(ui.LayoutView):
             disk_usage,
             process_cpu,
             process_memory,
+            cached_items,
         ) = await asyncio.gather(
             asyncio.to_thread(psutil.cpu_percent, interval=0.1),
             asyncio.to_thread(psutil.virtual_memory),
             asyncio.to_thread(psutil.disk_usage, '/'),
             asyncio.to_thread(self.bot.resources.process.cpu_percent, interval=0.1),
             asyncio.to_thread(self.bot.resources.process.memory_percent),
+            asyncio.to_thread(cache_manager.get_count),
         )
 
         uptime_str = self.bot.internal_translator.T('text.unknown', loc)
@@ -380,7 +383,7 @@ class DynamicInfoView(ui.LayoutView):
                             'modal.DynamicInfoView.data.stats.cached_values.display',
                             loc,
                         ),
-                        'value': f'{self.bot.resources.cache.get_count():,}',
+                        'value': f'{cached_items:,}',
                     },
                 },
             },

@@ -123,7 +123,7 @@ class GuildSettingsDatabase(BaseDatabase):
                             else max(previous, expires_at)
                         )
 
-            self._moderation_cache_key.set(cache_key, expirations)
+            self._moderation_entries_cache.set(cache_key, expirations)
         
         target = str(user_id)
         if target not in expirations:
