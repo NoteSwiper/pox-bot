@@ -1,152 +1,125 @@
-# 🪄 pox-bot Inline Text Processing DSL
+# Inline text processing DSL reference
 
-> [!Note]
-> Generated with Gemini cuz I was lazy to make documentation of that :P
+The predicate DSL evaluates one Python-like expression for each character in
+the original input. Its result tells the text transformer what to do with that
+character. Start with [the quick start](inline-dsl-generation-2.md) for examples.
 
-Welcome to the dynamic text processing module of pox-bot! 
-This module allows you to freely hack and manipulate text character-by-character using a safely sandboxed, **Python-like custom Domain-Specific Language (DSL)**.
+The implementation is in [the evaluator](../src/poxbot/dsl/predicate_parser.py)
+and [the predicate transformer](../src/poxbot/features/text_transform/transformers/predicate.py).
+This guide covers string expressions; Python callable predicates have separate
+behavior and are not part of this DSL.
 
-## 📌 1. Basic Mechanics
+## Results and actions
 
-This DSL evaluates your expression against **each character** of the input text in a loop.
-The result (return value) of your expression determines how that specific character is processed.
+| Result | Effect |
+| --- | --- |
+| `True` or `'keep'` | Keep the original character. |
+| `False` or `'delete'` | Remove the character. |
+| `'upper'` | Convert the character to uppercase. |
+| `'lower'` | Convert the character to lowercase. |
+| `'reverse'` | Mirror ASCII letters: `a` becomes `z`, `B` becomes `Y`. Other characters are unchanged. |
+| Any other string | Insert that string as replacement text. |
+| `None` | Keep the original character. |
 
-* **Returning a Boolean (True/False):**
-  * `True` ➡ Keep the character as-is (`'keep'`)
-  * `False` ➡ Delete the character (`'delete'`)
-* **Returning Specific Reserved Keywords (Strings):**
-  * Special actions are triggered if you return exactly: `'upper'`, `'lower'`, `'reverse'`, `'delete'`, or `'keep'`.
-* **Returning Other Strings:**
-  * Any other string is injected inline as "replacement text". (This allows for character multiplication, or replacing characters with entire words or emojis!)
+Other result types are converted to strings. The action names `upper`, `lower`,
+`reverse`, `delete`, and `keep` are also available as unquoted identifiers.
+`reverse` mirrors letters; it does not reverse the input's character order.
 
----
+## Character context
 
-## 📊 2. Available Context Variables
+Context always refers to the original text, including characters already processed.
 
-During evaluation, the following variables are automatically injected into the context for you to use on each character.
+| Variable | Type | Meaning |
+| --- | --- | --- |
+| `char` | `str` | Current character. |
+| `index`, `idx` | `int` | Zero-based position in the text. |
+| `rev_idx` | `int` | Position counted from the end; the last character is `0`. |
+| `word_idx` | `int` | Position after the most recent literal space; whitespace characters themselves receive `0`. |
+| `prev_char`, `next_char` | `str` | Neighboring character, or `''` at the corresponding boundary. |
+| `text_before`, `text_after` | `str` | Text before or after the current character, excluding it. |
+| `total_len` | `int` | Original input length. |
+| `code` | `int` | Unicode code point of the current character. |
+| `is_alpha` | `bool` | Whether `char.isalpha()` is true. |
+| `is_digit` | `bool` | Whether `char.isdigit()` is true, including applicable Unicode digits. |
+| `is_vowel` | `bool` | Whether the character is an English vowel, ignoring case. |
+| `is_space` | `bool` | Whether `char.isspace()` is true. |
 
-| Variable | Shortcut | Type | Description |
-| :--- | :--- | :--- | :--- |
-| `char` | `c` | `str` | The character currently being evaluated (length of 1). |
-| `index` | `idx` | `int` | The index of the current character (0-indexed). |
-| `rev_idx` | - | `int` | The reverse index from the end (last character is `0`). |
-| `word_idx` | - | `int` | The index of the character within the current space-separated word. |
-| `prev_char` | - | `str` | The previous character (empty string `''` if at the start). |
-| `next_char` | - | `str` | The next character (empty string `''` if at the end). |
-| `text_before`| - | `str` | The entire string before the current character. |
-| `text_after` | - | `str` | The entire string after the current character. |
-| `total_len` | - | `int` | The total number of characters in the input text. |
-| `code` | - | `int` | The ASCII/Unicode code point of the current character (`ord(char)`). |
+Use `char`; there is no `c` alias. Word positions use literal spaces as
+boundaries, so tabs and newlines do not start a new word for the following character.
 
-### 🚩 Condition Flags (Booleans)
-These handy flags are pre-calculated for easy `if` conditions:
-* `is_alpha` : `True` if it's an alphabet letter.
-* `is_digit` : `True` if it's a number (0-9).
-* `is_vowel` : `True` if it's an English vowel (a, e, i, o, u).
-* `is_space` : `True` if it's a whitespace character.
+## Functions and methods
 
----
+| Function | Behavior |
+| --- | --- |
+| `chance(p)` | Return whether a random value in `[0, 1)` is below `p`; use probabilities from `0.0` to `1.0`. |
+| `rmatch(pattern)` | Match an RE2 pattern against the beginning of the current character. |
+| `leet(value)` | Map `a/e/i/o/s` to `4/3/1/0/5`, ignoring case; return other values unchanged. |
+| `swap(value)` | Apply string case swapping. |
+| `find_char(sub)` | Find the first occurrence in the original text; return `-1` when absent. |
+| `range(...)` | Accept Python-style range arguments and return a list truncated to its first 1,000 elements. |
 
-## 🛠️ 3. Built-in Functions & Methods
+Allowed string methods are `.upper()`, `.lower()`, `.swapcase()`, `.title()`,
+`.startswith(prefix)`, and `.endswith(suffix)`. Use positional arguments.
+Dictionary methods such as `.get()` are not supported.
 
-For security, only the following functions and string methods are allowed within the DSL.
+## Expressions
 
-### Built-in Functions
-* **`chance(probability)`**
-  A dice roll function that returns `True` based on a probability (`0.0` to `1.0`). Perfect for random glitch effects!
-* **`rmatch(pattern)`**
-  Safe regex matching using Google's `re2` engine. Returns `True` if the current character matches the pattern.
-* **`leet(char)`**
-  Converts a character into LEET speak (e.g., `a`➡`4`, `e`➡`3`).
-* **`swap(char)`**
-  Swaps uppercase to lowercase and vice versa.
-* **`find_char(sub)`**
-  Searches the entire text for the specified substring and returns its first index.
-* **`range(*args)`**
-  Used for loops or checking index ranges. (Hard-capped at 1000 elements to prevent DoS attacks).
+Supported expression forms include:
 
-### String Methods
-Standard Python string methods can be called on string variables (like `char`, `text_before`, `text_after`):
-* `.upper()`, `.lower()`, `.swapcase()`, `.title()`
-* `.startswith(prefix)`, `.endswith(suffix)`
+- Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`, and `in`.
+- Logic: `and`, `or`, and `not`, with short-circuit evaluation.
+- Arithmetic: `+`, binary `-`, `*`, `/`, `//`, `%`, and `**`.
+- Conditional expressions: `value_if_true if condition else value_if_false`.
+- List, tuple, and dictionary literals.
+- Indexing and slicing of strings, lists, and tuples.
 
----
+Unary numeric signs, dictionary indexing, comprehensions, assignments, loops,
+function definitions, and imports are not supported.
 
-## 🔮 4. Supported Syntax & Operators
+Aliases include `&&` for `and`, `||` for `or`, `eq` and `is` for `==`, and
+`neq` for `!=`. Alias replacement happens before parsing, including inside
+quoted strings, so avoid these tokens in replacement text when you need them
+preserved literally.
 
-Most standard Python expressions (Expressions, not Statements) are supported.
+## Examples
 
-* **Comparison**: `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`
-* **Logical**: `and` (or `&&`), `or` (or `||`), `not`
-* **Arithmetic**: `+`, `-`, `*`, `/`, `//`, `%`, `**`
-* **Ternary Operator**: `A if condition else B`
-* **Data Structures**: Lists `[]`, Tuples `()`, Dictionaries `{}`
-* **Slicing**: e.g., `text_after[:3]`
+Capitalize vowels, delete digits, and preserve everything else:
 
----
-
-## 💡 5. Spell Book (Examples)
-
-Here are some powerful DSL snippets you can feed to the bot.
-
-### ① Basic Filter (Capitalize Vowels & Delete Numbers)
-Capitalizes vowels, deletes numbers, and leaves everything else alone.
 ```python
 'upper' if is_vowel else ('delete' if is_digit else 'keep')
 ```
 
-* **Input**: `Hello 123 world!`
-* **Output**: `hEllO  wOrld!`
+Input `Hello 123 world!` becomes `HEllO  wOrld!`.
 
-### ② Inline Replacement (Emoji Bomb)
-
-Replaces the letter 'a' with an explosion emoji 💥, and makes everything else lowercase.
-
-```python
-'💥' if char.lower() == 'a' else 'lower'
-```
-
-### ③ Character Multiplication
-
-Multiplies exclamation marks by 3!
+Repeat exclamation marks three times:
 
 ```python
 char * 3 if char == '!' else char
 ```
 
-### ④ Randomized Encryption (Coin Flip Reverse)
-
-If the character is a lowercase letter, there is a 50% chance it flips (A-Z mirroring).
-
-```python
-'reverse' if (rmatch('^[a-z]$') and chance(0.5)) else char
-```
-
-* **Input**: `test world`
-* **Output**: `gves dliwo` *(Changes every run!)*
-
-### ⑤ Advanced Context (First Letter Manipulation)
-
-Converts ONLY the first letter of every space-separated word into LEET speak, and lowercases the rest.
+Convert the first character after each literal space to leetspeak:
 
 ```python
 leet(char) if word_idx == 0 else 'lower'
 ```
 
-### ⑥ Lookahead & Dictionary Mapping
-
-If the *next* character is a `?`, replace the current character with `@`. Otherwise, map it using a custom dictionary.
+Replace the current character with `@` when the next character is `?`;
+otherwise replace `s` with `$` and `i` with `1`:
 
 ```python
-'@' if next_char == '?' else {'s': '$', 'i': '1'}.get(char.lower(), char)
+'@' if next_char == '?' else ('$' if char.lower() == 's' else ('1' if char.lower() == 'i' else char))
 ```
 
----
+## Errors and limits
 
-## 🛡️ 6. Security & Sandbox Limitations
+The evaluator validates AST nodes, restricts callable functions and string
+methods, and limits recursive evaluation depth to 50. Regular expressions use
+RE2, whose supported syntax differs from Python's `re` module.
 
-The pox-bot DSL engine runs inside a strict sandbox to protect the server from malicious inputs.
+The `range()` result is truncated after constructing the list. This is not a
+general memory, output-size, or execution-time limit. Keep expressions and
+requested ranges small; these restrictions do not guarantee bounded resource use.
 
-1. **AST Whitelisting**: Strict `ast.walk` validation blocks unsafe statements. You cannot use loops (`for`, `while`), define functions, or import modules.
-2. **ReDoS Protection**: `rmatch` is powered by the `google-re2` engine, making catastrophic backtracking freezes impossible.
-3. **Recursion & Load Limits**: Expression nesting is limited to a depth of 50, and `range()` is strictly capped at 1000 elements to prevent memory overloads.
+On a parse or evaluation error, the evaluator records an error and returns a
+keep action for the affected evaluation. The predicate transformer reports
+the recorded error as `[DSL Error] ...` instead of returning partially transformed text.

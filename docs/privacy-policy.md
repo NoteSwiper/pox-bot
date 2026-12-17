@@ -293,7 +293,7 @@ Depending on the runtime configuration, application logs may be
 written to the console and local log files.
 
 When file logging is enabled, log files are configured for daily
-rotation, with up to 365 rotated log files retained.
+rotation at midnight UTC, with up to 30 rotated log files retained.
 
 PoxBot also supports forwarding application logs to a configured
 Grafana Loki endpoint and exporting telemetry data through the
@@ -317,7 +317,7 @@ operator.
 ## 9. Retention
 
 When file logging is enabled, PoxBot is configured to rotate log
-files daily and retain up to 365 rotated files.
+files daily at midnight UTC and retain up to 30 rotated files.
 
 Actual log retention may vary depending on runtime configuration,
 application activity, and log storage management.

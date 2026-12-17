@@ -4,6 +4,9 @@
 >
 > Translations should preserve PoxBot's personality while prioritizing accuracy, clarity, and natural language.
 
+Translation resources live in [src/poxbot/assets/locales/](../../src/poxbot/assets/locales/).
+Follow existing keys, locale organization, and terminology when editing them.
+
 ## 1. General Principles
 
 All translations should follow these principles:
@@ -83,6 +86,8 @@ Additional requirements:
 - Preserve Discord-specific formatting and Markdown.
 - Preserve URLs, identifiers, and technical values.
 - Do not accidentally remove line breaks or formatting.
+- Do not insert a line break immediately before an emoticon; keep it with the
+  preceding message.
 - Respect any documented character limits.
 
 ## 6. Humor and Expressions
@@ -90,6 +95,7 @@ Additional requirements:
 Humor is encouraged, but it should be appropriate to the context.
 
 Recommended:
+
 - Lighthearted jokes.
 - Natural wordplay.
 - Friendly expressions.
@@ -97,6 +103,7 @@ Recommended:
 - Language-specific humor that preserves the original intention.
 
 Avoid:
+
 - Forced memes and outdated internet slang.
 - Humor that could be interpreted as offensive.
 - Excessive emoticons or emoji.
@@ -111,7 +118,7 @@ Translators should:
 - Follow existing translations where appropriate.
 - Avoid translating the same technical term inconsistently.
 - Maintain consistent naming conventions.
-- Refer to the language-specific style guide when available.
+- Follow established language-specific conventions in the existing locale files.
 
 When an established translation is unsuitable for a particular context, prioritize clarity and document the reasoning.
 
@@ -140,7 +147,8 @@ These can include:
 - Regional vocabulary.
 - Language-specific humor and expressions.
 
-See the corresponding language-specific guide for additional requirements.
+When a language-specific guide is added, link it here and apply it alongside
+this shared guide.
 
 ## 10. Translation Review Checklist
 
@@ -153,17 +161,10 @@ Before submitting translations, verify:
 - [ ] Serious information remains clear and professional.
 - [ ] All placeholders are preserved.
 - [ ] Markdown and Discord formatting are intact.
+- [ ] Emoticons stay on the same line as the preceding message.
 - [ ] Terminology is consistent.
 - [ ] No unnecessary information has been introduced.
 - [ ] The translation follows the target language's conventions.
-
-## 11. Language-Specific Guides
-
-Additional language-specific documentation can be maintained separately:
-
-- `ja.md` - Japanese translation conventions.
-- `es.md` - Spanish translation conventions.
-- Other language guides may be added as needed.
 
 ---
 

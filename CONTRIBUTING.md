@@ -54,6 +54,242 @@ uv run pytest
 
 When fixing a bug or adding a feature, add or update tests when practical.
 
+## Database migrations
+
+The database stack is PostgreSQL, SQLAlchemy's async ORM, and `asyncpg`.
+The examples below match Alembic 1.20.1, SQLAlchemy 2.1.10, and asyncpg 0.32.0,
+the installed versions when this guide was written. Use the project's resolved
+dependencies through `uv`; dependency requirements are in [pyproject.toml](pyproject.toml).
+
+### Configuration and model registration
+
+The async migration environment already exists in [alembic/env.py](alembic/env.py).
+Do not run `alembic init` again. It loads the database URL through
+[ConfigManager](src/poxbot/config/manager.py), including JSON configuration,
+environment overrides, and `POXBOT_CONFIG_PATH`. The `sqlalchemy.url` entry in
+[alembic.ini](alembic.ini) is not used by this environment.
+
+Set the database driver to `postgresql+asyncpg`. The migration environment does
+not use the application's automatic conversion of synchronous driver names.
+See [configuration](docs/bot-environment-variables.md#database) for connection
+settings. Keep credentials in local configuration, outside version control.
+
+Online migrations use an async engine with `NullPool`, execute Alembic operations
+through `connection.run_sync()`, and dispose the engine even if a migration fails.
+Offline mode produces SQL without connecting to the database; it still loads
+application configuration. Run Alembic as a separate CLI process, rather than
+calling its `asyncio.run()` entry point inside the running bot's event loop.
+
+Alembic reads `orm.Base.metadata` after importing the
+[ORM registry](src/poxbot/persistence/models/orm/__init__.py). Import every new ORM
+model into that registry; importing `Base` alone does not discover model modules.
+The registry uses explicit `Name as Name` re-exports, following the existing style.
+
+### Organizing models
+
+Group models by their role, and keep related tables together within a domain.
+The intended layout is shown below; some existing modules have not yet moved:
+
+```text
+src\poxbot\persistence\models\
+    __init__.py
+    orm\
+        __init__.py
+        economy.py
+        giveaway.py
+        guild_settings.py
+        stats.py
+        user_profile.py
+        user_settings.py
+        global_chat_message_reference.py
+        global_chat_moderation.py
+        metrics.py
+        moderation.py
+    dataclass\
+        economy.py
+        giveaway.py
+        stats.py
+        ticket.py
+    pydantic\
+        guild_settings.py
+        user_settings.py
+        contributor.py
+        text_transformer.py
+```
+
+Use `orm/` for SQLAlchemy table mappings, `dataclass/` for plain data containers,
+and `pydantic/` for validation schemas. Keep the root package's existing public
+exports working when moving modules. Four related economy tables can remain in
+one module; a separate file for every table is not required.
+
+All table mappings must continue to inherit from the existing
+[shared Base](src/poxbot/shared/bases/base_orm_model.py). When moving a model,
+preserve its class, table names, column definitions, and constraints; update
+callers and the registry imports. A module move alone should leave metadata
+unchanged and require no schema migration. Check it against a matching development
+database with `uv run alembic check`.
+
+### Establishing a baseline
+
+Run commands from the repository root. First inspect the existing history:
+
+```powershell
+uv run alembic history --verbose
+```
+
+If the repository already has an initial revision, use that history. Generate
+an initial revision only when no baseline exists, against an existing, empty
+development database. Alembic creates tables inside a database; it does not
+create the PostgreSQL database or role for you.
+
+For example, after creating a disposable database named `poxbot_migrations_dev`,
+select it in a dedicated PowerShell terminal:
+
+```powershell
+$env:POXBOT_DATABASE_NAME = 'poxbot_migrations_dev'
+uv run alembic revision --autogenerate -m "create initial schema"
+```
+
+Other connection settings still come from your configuration. Keep the bot
+stopped against this database: startup currently calls `create_all()`, which
+would create tables before Alembic can generate their creation operations.
+Close this terminal when finished to discard its database-name override.
+
+Review the generated revision under [alembic/versions/](alembic/versions/).
+Against an empty database, it should create the intended tables and indexes.
+Check the existing [SQL scripts](src/poxbot/persistence/migrations/) separately;
+autogeneration does not automatically include their views or other custom SQL.
+
+Apply the revision and check the result:
+
+```powershell
+uv run alembic upgrade head
+uv run alembic current
+uv run alembic check
+```
+
+For an existing database with data, compare its schema with a fresh database
+built from the baseline. Reconcile differences first. Only when the schemas
+match should you record the baseline revision, using its actual revision ID:
+
+```powershell
+uv run alembic stamp BASELINE_REVISION
+```
+
+Replace `BASELINE_REVISION` with the reviewed revision ID. `stamp` records a
+version without executing migrations; it does not create missing tables or
+repair a mismatched schema. Apply any later revisions with `upgrade head`.
+
+### Example: adding an economy column
+
+After establishing the baseline, suppose you want to track consecutive daily
+rewards. Add `text` to the SQLAlchemy imports in
+[economy_orm.py](src/poxbot/persistence/models/economy_orm.py), then add this field
+inside `EconomyUser`:
+
+```python
+daily_streak: Mapped[int] = mapped_column(
+    BigInteger,
+    default=0,
+    server_default=text('0'),
+)
+```
+
+`Mapped[int]` makes the column non-nullable by default. `default=0` supplies a
+value for SQLAlchemy inserts; `server_default` supplies a database default,
+including for existing rows when the column is added.
+
+Generate a draft revision against an up-to-date development database:
+
+```powershell
+uv run alembic revision --autogenerate -m "add economy daily streak"
+```
+
+Keep Alembic's generated revision identifiers. The operations should resemble:
+
+```python
+import sqlalchemy as sa
+
+from alembic import op
+
+
+def upgrade() -> None:
+    op.add_column(
+        'economy_users',
+        sa.Column(
+            'daily_streak',
+            sa.BigInteger(),
+            server_default=sa.text('0'),
+            nullable=False,
+        ),
+    )
+
+
+def downgrade() -> None:
+    op.drop_column('economy_users', 'daily_streak')
+```
+
+Review the draft before applying it. Autogeneration can interpret a rename as a
+drop and an addition, and tables missing from model metadata can appear as drops.
+Keep old revisions self-contained; do not import current application models into
+them. Include any data backfill needed before introducing a non-null constraint.
+
+Custom SQLAlchemy `TypeDecorator` classes need particular care: autogeneration
+can render application-qualified names without importing them. For schema-only
+operations, replace those references with their underlying storage types.
+In this project, `GuildConfigType` stores PostgreSQL `JSONB` and
+`SettingsDataType` stores `TEXT`:
+
+```python
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
+
+sa.Column('config', postgresql.JSONB(astext_type=sa.Text()), nullable=False)
+sa.Column('data', sa.Text(), nullable=False)
+```
+
+These types preserve the database schema; serialization remains the ORM's job.
+Do not resolve generated references by importing live application models into
+old revisions. A data migration needing conversion logic must define or preserve
+that logic independently.
+
+Validate on disposable development data:
+
+```powershell
+uv run alembic upgrade head
+uv run alembic check
+uv run alembic downgrade -1
+uv run alembic upgrade head
+```
+
+The example downgrade deletes the column and its values. Test the affected
+application behavior as well. `alembic check` only reports whether autogeneration
+would propose operations; it does not prove complete schema or data equivalence.
+Server-default comparison is not enabled by the current environment.
+
+For an initial history, preview SQL without a database connection using:
+
+```powershell
+uv run alembic upgrade head --sql
+```
+
+This emits SQL from the base revision through head, not just pending changes
+in an existing database. Some data migrations require an online connection.
+
+### Deployment
+
+Run reviewed migrations once during deployment, before starting bot instances:
+
+```powershell
+uv run alembic upgrade head
+```
+
+Do not run migrations independently from every bot instance. The current
+`create_all()` startup calls create missing tables but do not update existing
+ones. Once migration-based setup has been verified for fresh and existing
+databases, remove those calls as a separate application change so Alembic owns
+schema creation. This guide does not change startup behavior.
+
 ## Cache inspection
 
 Every live `poxbot.core.cache.Cache` automatically registers with `cache_manager`.
@@ -76,6 +312,21 @@ and combined count. Inspection scans and deserializes disk cache files on demand
 use `await asyncio.to_thread(cache_manager.snapshot)` in async code. Counts are
 sampled per cache, rather than as one atomic snapshot of the entire process.
 The existing `Cache.get_count()` still counts only in-memory entries.
+
+## Background tasks
+
+Use `bot.tasks` (a `poxbot.services.task.TaskManager`) for background coroutines
+owned by the bot:
+
+```python
+task = bot.tasks.create('refresh-cache', refresh_cache())
+```
+
+The manager keeps tasks alive, removes completed tasks, and logs failures.
+Use `bot.tasks.cancel('refresh-cache')` to request cancellation of tasks with that
+name. Application shutdown cancels and awaits managed tasks before closing
+databases and resources. `await bot.tasks.cancel_all()` cancels the currently
+tracked tasks, excluding the calling task if it is managed itself.
 
 ## Pull Requests
 
