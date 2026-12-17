@@ -120,13 +120,18 @@ def create_console_handler(
             loop=loop,
             **handler_kwargs,
         )
+        handler.setFormatter(RichFormatter('%(name)s: %(message)s'))
     else:
-        handler = RichHandler(
-            console=target_console,
-            **handler_kwargs,
-        )
+        if settings.logger.console_logging.format == 'json':
+            handler = logging.StreamHandler()
+            handler.setFormatter(JSONFormatter())
+        else:
+            handler = RichHandler(
+                console=target_console,
+                **handler_kwargs,
+            )
+            handler.setFormatter(RichFormatter('%(name)s: %(message)s'))
 
-    handler.setFormatter(RichFormatter('%(name)s: %(message)s'))
     handler.addFilter(ExcludeConsoleFilter())
     handler.addFilter(SkipEmptyMessageFilter())
 

@@ -187,6 +187,7 @@ class ConsoleLoggingConfig(ConfigModel):
 
     Attributes:
         enabled: The toggle for visibility to show/hide logs.
+        format: The output format the logger should output as.
         rich_tracebacks: Toggle status to enable advanced terminal tracebacks.
         level: The threshold logging level for standard output.
         markup: Toggle status to support inline console formatting tags.
@@ -195,6 +196,11 @@ class ConsoleLoggingConfig(ConfigModel):
     enabled: bool = Field(
         default=True,
         validation_alias='POXBOT_LOG_CONSOLE_ENABLED',
+    )
+
+    format: Literal['rich', 'json'] = Field(
+        default='rich',
+        validation_alias='POXBOT_LOG_CONSOLE_FORMAT',
     )
 
     rich_tracebacks: bool = Field(
