@@ -7,7 +7,11 @@ import pytest
 
 from poxbot.core.cache import Cache, CacheManager
 from poxbot.persistence.models import SettingsData
-from poxbot.platforms.discord.extensions.info import DynamicInfoView, InfoCog
+from poxbot.platforms.discord.extensions.info import (
+    DynamicInfoView,
+    InfoCog,
+    TextInfoView,
+)
 
 
 async def test_info_displays_all_cache_tiers(tmp_path: Path) -> None:
@@ -30,7 +34,11 @@ async def test_info_displays_all_cache_tiers(tmp_path: Path) -> None:
             patch('poxbot.platforms.discord.extensions.info.psutil.virtual_memory'),
             patch('poxbot.platforms.discord.extensions.info.psutil.disk_usage'),
         ):
-            data = await DynamicInfoView.get_stats_data(view, MagicMock())
+            data = await DynamicInfoView.get_stats_data(
+                view.cog,
+                view.bot,
+                MagicMock(),
+            )
 
     assert data['stats']['fields']['cached_values']['value'] == '3'
 
@@ -79,3 +87,5 @@ async def test_bot_info_uses_user_selected_format(
         assert response['embed'].color.value == 0x112233
     else:
         assert response['content'].startswith('```text\n')
+        assert isinstance(response['view'], TextInfoView)
+        assert len(response['view'].children) == 4

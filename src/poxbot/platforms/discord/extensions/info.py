@@ -218,7 +218,11 @@ class DynamicInfoView(ui.LayoutView):
         await interaction.response.defer()
 
         category = select.values[0]
-        stats_data = await self.get_stats_data(interaction)
+        stats_data = await self.get_stats_data(
+            self.cog,
+            self.bot,
+            interaction,
+        )
         category_data = stats_data.get(category)
 
         if not category_data:
@@ -242,14 +246,11 @@ class DynamicInfoView(ui.LayoutView):
     ):
         await interaction.response.send_modal(FeedbackModal(self.bot))
 
-    async def get_stats_data(self, interaction: Interaction):
+    @staticmethod
+    async def get_stats_data(cog: 'InfoCog', bot: PoxBot, interaction: Interaction):
         loc = (
-            await self.bot.database.settings.get_locale(interaction)
-            if (
-                hasattr(self.bot, 'database')
-                and self.bot.database
-                and self.bot.database.settings
-            )
+            await bot.database.settings.get_locale(interaction)
+            if (hasattr(bot, 'database') and bot.database and bot.database.settings)
             else interaction.locale
         )
 
@@ -264,72 +265,72 @@ class DynamicInfoView(ui.LayoutView):
             asyncio.to_thread(psutil.cpu_percent, interval=0.1),
             asyncio.to_thread(psutil.virtual_memory),
             asyncio.to_thread(psutil.disk_usage, '/'),
-            asyncio.to_thread(self.bot.resources.process.cpu_percent, interval=0.1),
-            asyncio.to_thread(self.bot.resources.process.memory_percent),
+            asyncio.to_thread(bot.resources.process.cpu_percent, interval=0.1),
+            asyncio.to_thread(bot.resources.process.memory_percent),
             asyncio.to_thread(cache_manager.get_count),
         )
 
-        uptime_str = self.bot.internal_translator.T('text.unknown', loc)
-        if self.bot.statistics.bot_launch_datetime:
-            uptime_delta = datetime.now(UTC) - self.bot.statistics.bot_launch_datetime
+        uptime_str = bot.internal_translator.T('text.unknown', loc)
+        if bot.statistics.bot_launch_datetime:
+            uptime_delta = datetime.now(UTC) - bot.statistics.bot_launch_datetime
             uptime_str = format_duration(uptime_delta.total_seconds())
 
         return {
             'identity': {
-                'title': self.bot.internal_translator.T(
+                'title': bot.internal_translator.T(
                     'modal.DynamicInfoView.data.identity.title',
                     loc,
                 ),
                 'fields': {
                     'uuid': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.identity.uuid.display',
                             loc,
                         ),
-                        'value': f'{self.bot.statistics.session_uuid}',
+                        'value': f'{bot.statistics.session_uuid}',
                     },
                     'version': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.identity.version.display',
                             loc,
                         ),
                         'value': (
                             f'git+{
-                                self.bot.git_info.commit_hash[:7]
-                                if self.bot.git_info.commit_hash
+                                bot.git_info.commit_hash[:7]
+                                if bot.git_info.commit_hash
                                 else "No commit hash found"
                             }'
                             f'{
-                                self.bot.git_info.commit_message
-                                if self.bot.git_info.commit_message
+                                bot.git_info.commit_message
+                                if bot.git_info.commit_message
                                 else "No commit message found"
                             }'
                         ),
                     },
                     'signature': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.identity.signature.display',
                             loc,
                         ),
-                        'value': self.bot.statistics.session_signature
+                        'value': bot.statistics.session_signature
                         or 'Unknown signature',
                     },
                     'uptime': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.identity.uptime.display',
                             loc,
                         ),
                         'value': f'{uptime_str}',
                     },
                     'latency': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.identity.latency.display',
                             loc,
                         ),
-                        'value': f'{self.bot.latency * 1000:.2f}ms',
+                        'value': f'{bot.latency * 1000:.2f}ms',
                     },
                     'owner': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.identity.owner.display',
                             loc,
                         ),
@@ -338,50 +339,50 @@ class DynamicInfoView(ui.LayoutView):
                 },
             },
             'stats': {
-                'title': self.bot.internal_translator.T(
+                'title': bot.internal_translator.T(
                     'modal.DynamicInfoView.data.stats.title',
                     loc,
                 ),
                 'fields': {
                     'guilds': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.stats.guilds.display',
                             loc,
                         ),
-                        'value': f'{len(self.bot.guilds):,}',
+                        'value': f'{len(bot.guilds):,}',
                     },
                     'users': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.stats.users.display',
                             loc,
                         ),
-                        'value': f'{len(self.bot.users):,}',
+                        'value': f'{len(bot.users):,}',
                     },
                     'msgs': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.stats.msgs.display',
                             loc,
                         ),
-                        'value': f'{self.bot.statistics.handled_prefix_commands:,}',
+                        'value': f'{bot.statistics.handled_prefix_commands:,}',
                     },
                     'channels': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.stats.channels.display',
                             loc,
                         ),
-                        'value': f'{len(list(self.bot.get_all_channels())):,}',
+                        'value': f'{len(list(bot.get_all_channels())):,}',
                     },
                     'interactions': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.stats.interactions.display',
                             loc,
                         ),
                         'value': f'P: {
-                            self.bot.statistics.interaction_statistics.total
-                        } | F: {self.bot.statistics.interaction_statistics.failed}',
+                            bot.statistics.interaction_statistics.total
+                        } | F: {bot.statistics.interaction_statistics.failed}',
                     },
                     'cached_values': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.stats.cached_values.display',
                             loc,
                         ),
@@ -390,55 +391,55 @@ class DynamicInfoView(ui.LayoutView):
                 },
             },
             'hardware': {
-                'title': self.bot.internal_translator.T(
+                'title': bot.internal_translator.T(
                     'modal.DynamicInfoView.data.hardware.title',
                     loc,
                 ),
                 'fields': {
                     'platform': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.platform.display',
                             loc,
                         ),
-                        'value': self.bot.runtime.get_platform_info(),
+                        'value': bot.runtime.get_platform_info(),
                     },
                     'cpu': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.cpu.display',
                             loc,
                         ),
-                        'value': self.cog.make_bar(cpu_usage),
+                        'value': cog.make_bar(cpu_usage),
                     },
                     'cpu_own': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.cpu_own.display',
                             loc,
                         ),
-                        'value': self.cog.make_bar(process_cpu),
+                        'value': cog.make_bar(process_cpu),
                     },
                     'ram': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.ram.display',
                             loc,
                         ),
-                        'value': self.cog.make_bar(memory_info.percent),
+                        'value': cog.make_bar(memory_info.percent),
                     },
                     'ram_own': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.ram_own.display',
                             loc,
                         ),
-                        'value': self.cog.make_bar(process_memory),
+                        'value': cog.make_bar(process_memory),
                     },
                     'disk': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.disk.display',
                             loc,
                         ),
-                        'value': self.cog.make_bar(disk_usage.percent),
+                        'value': cog.make_bar(disk_usage.percent),
                     },
                     'ram_details': {
-                        'display': self.bot.internal_translator.T(
+                        'display': bot.internal_translator.T(
                             'modal.DynamicInfoView.data.hardware.ram_details.display',
                             loc,
                         ),
@@ -450,6 +451,120 @@ class DynamicInfoView(ui.LayoutView):
                 },
             },
         }
+
+
+class TextInfoView(ui.View):
+    def __init__(
+        self,
+        cog: 'InfoCog',
+        bot: PoxBot,
+        locale: Locale | str,
+    ):
+        super().__init__(timeout=120)
+
+        self.cog = cog
+        self.bot = bot
+        self.locale = locale
+
+        translator = bot.internal_translator.T
+
+        self.category_select = ui.Select(
+            placeholder=translator(
+                'modal.DynamicInfoView.options.placeholder',
+                locale,
+            ),
+            options=[
+                SelectOption(
+                    label=translator(
+                        f'modal.DynamicInfoView.options.{category}.label',
+                        locale,
+                    ),
+                    value=category,
+                    emoji=emoji,
+                )
+                for category, emoji in (
+                    ('identity', '🛠️'),
+                    ('stats', '📈'),
+                    ('hardware', '🔧'),
+                )
+            ],
+            min_values=1,
+            max_values=1,
+        )
+        self.category_select.callback = self.select_category
+        self.add_item(self.category_select)
+
+        self.add_item(
+            ui.Button(
+                label=translator(
+                    'modal.DynamicInfoView.buttons.url_button.label',
+                    locale,
+                ),
+                style=ButtonStyle.link,
+                url='https://github.com/p0x38/pox-bot',
+            )
+        )
+
+        self.add_item(
+            ui.Button(
+                label=translator(
+                    'modal.DynamicInfoView.buttons.issue_tracker_button.label',
+                    locale,
+                ),
+                style=ButtonStyle.link,
+                url='https://github.com/p0x38/pox-bot/issues',
+            )
+        )
+
+        self.feedback_button = ui.Button(
+            label=translator(
+                'modal.DynamicInfoView.buttons.suggest_button.label',
+                locale,
+            ),
+            style=ButtonStyle.primary,
+        )
+        self.feedback_button.callback = self.open_feedback
+        self.add_item(self.feedback_button)
+
+    async def select_category(self, interaction: Interaction) -> None:
+        await interaction.response.defer()
+
+        selected_values = interaction.data.get('values', []) if interaction.data else []
+
+        if not selected_values:
+            return
+
+        category = selected_values[0]
+
+        stats_data = await DynamicInfoView.get_stats_data(
+            self.cog,
+            self.bot,
+            interaction,
+        )
+        category_data = stats_data.get(category)
+
+        if not category_data:
+            return
+
+        lines = [category_data['title']]
+
+        for field_info in category_data['fields'].values():
+            lines.extend((
+                field_info['display'],
+                str(field_info['value']),
+            ))
+
+        content = f'```text\n{"\n\n".join(lines)}\n```'
+
+        await interaction.edit_original_response(
+            content=content,
+            view=self,
+        )
+
+    async def open_feedback(self, interaction: Interaction) -> None:
+        await interaction.response.send_modal(
+            FeedbackModal(self.bot),
+        )
 
 
 class InfoCog(commands.Cog):
@@ -515,8 +630,15 @@ class InfoCog(commands.Cog):
             return
 
         if settings.bot_info_format == 'code_block':
+            view = TextInfoView(
+                self,
+                self.bot,
+                loc,
+            )
+
             await interaction.followup.send(
                 content=f'```text\n{title}\n\n{description}\n\n{footer}\n```',
+                view=view,
             )
             return
 
