@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 
 import nltk
 
+from ..infrastructure.metrics.cache import run_cache_metrics
+
 if TYPE_CHECKING:
     from .bot import PoxBot
 
@@ -38,6 +40,10 @@ async def startup(bot: PoxBot) -> None:
 
     if bot.metrics is not None:
         bot.metrics.start_server()
+        bot.tasks.create(
+            'cache-metrics',
+            run_cache_metrics(bot),
+        )
         bot.logger.info(
             'Metrics pipeline is enabled.',
         )
