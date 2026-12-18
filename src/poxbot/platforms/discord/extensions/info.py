@@ -549,10 +549,12 @@ class TextInfoView(ui.View):
         lines = [category_data['title']]
 
         for field_info in category_data['fields'].values():
-            lines.extend((
-                field_info['display'],
-                str(field_info['value']),
-            ))
+            lines.extend(
+                (
+                    field_info['display'],
+                    str(field_info['value']),
+                )
+            )
 
         content = f'```text\n{"\n\n".join(lines)}\n```'
 

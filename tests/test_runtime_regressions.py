@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from discord import NotFound, app_commands
@@ -92,12 +92,21 @@ async def test_lag_logging_preserves_peak(delay, level):
 
 async def test_slow_ban_check_respects_expiration():
     bot = MagicMock()
-    entries = [
-        MagicMock(value='42', expires_at=1),
-        MagicMock(value='43', expires_at=None),
-    ]
-    bot.database.guild.get_moderation_entries = AsyncMock(return_value=entries)
-    with patch('poxbot.application.bot.perf_counter', side_effect=[0, 0.3, 1, 1.01]):
+    bot.database.guild.is_user_restricted = AsyncMock(
+        side_effect=[False, True],
+    )
+
+    with patch(
+        'poxbot.application.bot.perf_counter',
+        side_effect=[0, 0.3, 1, 1.01],
+    ):
         assert not await PoxBot.is_bot_banned(bot, 42)
         assert await PoxBot.is_bot_banned(bot, 43)
+
+    bot.database.guild.is_user_restricted.assert_has_awaits(
+        [
+            call(42, item_scope=-2),
+            call(43, item_scope=-2),
+        ],
+    )
     bot.logger.warning.assert_called_once()
