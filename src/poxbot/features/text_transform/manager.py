@@ -110,7 +110,7 @@ class TextTransformManager:
 
         span_ctx = (
             self.metrics_service.span(
-                fpoxbot_text_transformer_transform:{name}',
+                f'poxbot_text_transformer_transform:{name}',
                 **labels,
             )
             if self.metrics_service
@@ -135,25 +135,25 @@ class TextTransformManager:
 
             if self.metrics_service:
                 self.metrics_service.increment_counter(
-                    poxbot_text_transformer_usage_total',
+                    'poxbot_text_transformer_usage_total',
                     description='Total number of times a text transformer was invoked',
                     labels=labels,
                 )
                 self.metrics_service.record_histogram(
-                    poxbot_text_transformer_execution_duration_ms',
+                    'poxbot_text_transformer_execution_duration_ms',
                     description='Transformer execution duration in ms',
                     value=result.metrics.elapsed_ms,
                     labels=labels,
                     unit='ms',
                 )
                 self.metrics_service.increment_counter(
-                    poxbot_text_transformer_processed_chars_total',
+                    'poxbot_text_transformer_processed_chars_total',
                     description='Total number of characters processed',
                     amount=result.input_length,
                     labels={'direction': 'in', **labels},
                 )
                 self.metrics_service.increment_counter(
-                    poxbot_text_transformer_processed_chars_total',
+                    'poxbot_text_transformer_processed_chars_total',
                     description='Total number of characters processed',
                     amount=result.output_length,
                     labels={'direction': 'out', **labels},
@@ -171,7 +171,7 @@ class TextTransformManager:
         """Sequentially execute a chain of multiple text transformations."""
         pipe_ctx = (
             self.metrics_service.span(
-                poxbot_text_pipeline_execution',
+                'poxbot_text_pipeline_execution',
                 steps_count=len(steps),
             )
             if self.metrics_service

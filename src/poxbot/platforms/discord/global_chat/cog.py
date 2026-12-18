@@ -147,7 +147,7 @@ class GlobalChatCog(commands.Cog):
 
             if manager.is_spamming(message.author):
                 self.service.record_counter(
-                    name=poxbot_global_chat_messages_total',
+                    name='poxbot_global_chat_messages_total',
                     description=(
                         'Total count of messages sent to the global chat system'
                     ),
@@ -167,7 +167,7 @@ class GlobalChatCog(commands.Cog):
                 )
             ):
                 self.service.record_counter(
-                    name=poxbot_global_chat_messages_total',
+                    name='poxbot_global_chat_messages_total',
                     description=(
                         'Total count of messages sent to the global chat system'
                     ),

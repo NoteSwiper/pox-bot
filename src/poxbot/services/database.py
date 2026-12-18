@@ -60,7 +60,7 @@ class DatabaseManager:
     async def _set_status_gauge(self, value: float):
         if self.bot.metrics:
             self.bot.metrics.set_gauge(
-                name=poxbot_t_database_status',
+                name='poxbot_database_status',
                 description=(
                     'Database connectivity status (1 for connected, 0 for disconnected)'
                 ),
@@ -134,7 +134,7 @@ class DatabaseManager:
         try:
             if self.bot.metrics:
                 async with self.bot.metrics.span_async(
-                    poxbot_t_database_connect',
+                    'poxbot_database_connect',
                     component='database',
                 ):
                     await _do_connect()
@@ -151,7 +151,7 @@ class DatabaseManager:
 
             if self.bot.metrics:
                 self.bot.metrics.record_histogram(
-                    name=poxbot_database_init_duration_seconds',
+                    name='poxbot_database_init_duration_seconds',
                     description=(
                         'The total initialization and setup duration '
                         'of all database components in seconds'

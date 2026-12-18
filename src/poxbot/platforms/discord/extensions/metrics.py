@@ -64,7 +64,7 @@ class OpenTelemetryMetrics(commands.Cog):
 
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
-                name=poxbot_app_commands_total',
+                name='poxbot_app_commands_total',
                 description='Total count of error thrown in application commands.',
                 amount=1,
                 labels={
@@ -94,7 +94,7 @@ class OpenTelemetryMetrics(commands.Cog):
 
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
-                name=poxbot_interactions_total',
+                name='poxbot_interactions_total',
                 description='Total number of all Discord interaction received.',
                 amount=1,
                 labels={
@@ -115,7 +115,7 @@ class OpenTelemetryMetrics(commands.Cog):
 
             if self.bot.metrics:
                 self.bot.metrics.record_histogram(
-                    name=poxbot_interaction_duration_seconds',
+                    name='poxbot_interaction_duration_seconds',
                     description=(
                         'The execution duration of all received interactions in seconds'
                     ),
@@ -137,7 +137,7 @@ class OpenTelemetryMetrics(commands.Cog):
 
             if self.bot.metrics:
                 self.bot.metrics.record_histogram(
-                    name=poxbot_app_command_duration_seconds',
+                    name='poxbot_app_command_duration_seconds',
                     description=(
                         'The execution duration of application commands in seconds'
                     ),
@@ -149,7 +149,7 @@ class OpenTelemetryMetrics(commands.Cog):
                 )
 
                 self.bot.metrics.record_histogram(
-                    name=poxbot_interaction_duration_seconds',
+                    name='poxbot_interaction_duration_seconds',
                     description=(
                         'The execution duration of all received interactions in seconds'
                     ),
@@ -167,7 +167,7 @@ class OpenTelemetryMetrics(commands.Cog):
 
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
-                name=poxbot_message_events_total',
+                name='poxbot_message_events_total',
                 description='Total count of messages sent in every servers.',
                 amount=1,
                 labels={
@@ -185,7 +185,7 @@ class OpenTelemetryMetrics(commands.Cog):
     async def on_resumed(self):
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
-                name=poxbot_gateway_reconnects_total',
+                name='poxbot_gateway_reconnects_total',
                 description='Total number of Gatway reconnections.',
                 amount=1,
             )
@@ -194,7 +194,7 @@ class OpenTelemetryMetrics(commands.Cog):
     async def on_socket_event_type(self, event_type: str):
         if self.bot.metrics:
             self.bot.metrics.increment_counter(
-                name=poxbot_gateway_events_total',
+                name='poxbot_gateway_events_total',
                 description='Total number of Gateway events received from Discord.',
                 amount=1,
                 labels={'event_type': event_type},
@@ -207,7 +207,7 @@ class OpenTelemetryMetrics(commands.Cog):
         lag_to_record = max(0.0, lag_to_record)
         if self.bot.metrics:
             self.bot.metrics.set_gauge(
-                poxbot_event_loop_lag_seconds',
+                'poxbot_event_loop_lag_seconds',
                 'The current event loop execution lag in seconds',
                 lag_to_record,
             )
@@ -219,7 +219,7 @@ class OpenTelemetryMetrics(commands.Cog):
 
             if self.bot.metrics:
                 self.bot.metrics.set_gauge(
-                    name=poxbot_shard_latency_seconds',
+                    name='poxbot_shard_latency_seconds',
                     description=(
                         'The current WebSocket latency'
                         'to the Discord API Gateway in seconds per shard'
@@ -240,17 +240,17 @@ class OpenTelemetryMetrics(commands.Cog):
 
         if self.bot.metrics:
             self.bot.metrics.set_gauge(
-                poxbot_guilds',
+                'poxbot_guilds_total',
                 'The total number of Discord guild the bot is currently connected to',
                 len(self.bot.guilds),
             )
             self.bot.metrics.set_gauge(
-                poxbot_users',
+                'poxbot_users_total',
                 'The total number of unique users visible to the bot across all shards',
                 len(self.bot.users),
             )
             self.bot.metrics.set_gauge(
-                poxbot_shards',
+                'poxbot_shards_total',
                 'The total number of shards configured for this bot instance',
                 self.bot.shard_count or 1,
             )
