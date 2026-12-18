@@ -69,6 +69,19 @@ class FakeSession:
                 },
             )
 
+        if url.endswith('/v1/users/search'):
+            return FakeResponse(
+                {
+                    'data': [
+                        {
+                            'id': 156,
+                            'name': 'builderman',
+                            'displayName': 'Builderman',
+                        },
+                    ],
+                },
+            )
+
         if url.endswith('/v1/users/avatar'):
             return FakeResponse({'data': []})
 
@@ -137,3 +150,32 @@ async def test_resolve_users_uses_cache() -> None:
 
     assert first == second
     assert len(session.requests) == request_count
+
+
+@pytest.mark.asyncio
+async def test_search_users_uses_cache() -> None:
+    session = FakeSession()
+    client = RobloxClient(
+        cast(ClientSession, session),
+        Cache(),
+    )
+
+    first = await client.search_users('builder')
+    second = await client.search_users(' builder ')
+
+    assert first == second
+    assert len(session.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_search_users_cache_respects_limit() -> None:
+    session = FakeSession()
+    client = RobloxClient(
+        cast(ClientSession, session),
+        Cache(),
+    )
+
+    await client.search_users('builder', limit=10)
+    await client.search_users('builder', limit=25)
+
+    assert len(session.requests) == 2

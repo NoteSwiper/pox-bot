@@ -49,6 +49,7 @@ class RobloxClient:
     THUMBNAILS_API = 'https://thumbnails.roblox.com'
 
     MAX_BATCH_SIZE = 100
+    SEARCH_CACHE_TTL = 30.0
 
     AVATAR_ENDPOINTS: ClassVar[dict[AvatarType, str]] = {
         'avatar': '/v1/users/avatar',
@@ -95,17 +96,31 @@ class RobloxClient:
 
         return value if isinstance(value, expected_type) else None
 
-    def _cache_set(self, key: str, value: object) -> None:
+    def _cache_set(
+        self,
+        key: str,
+        value: object,
+        *,
+        ttl: float | None = None,
+    ) -> None:
         if self._cache is not None:
             self._cache.set(
                 key,
                 value,
-                ttl=self._cache_ttl,
+                ttl=self._cache_ttl if ttl is None else ttl,
             )
 
     @staticmethod
     def _user_cache_key(username: str) -> str:
         return f'roblox:user:{username.casefold()}'
+
+    @staticmethod
+    def _user_search_cache_key(
+        keyword: str,
+        limit: int,
+        cursor: str | None,
+    ) -> str:
+        return f'roblox:user-search:{keyword.strip().casefold()}:{limit}:{cursor or ""}'
 
     @staticmethod
     def _profile_cache_key(user_id: int) -> str:
@@ -196,11 +211,22 @@ class RobloxClient:
         limit: int = 25,
         cursor: str | None = None,
     ) -> list[RobloxUser]:
-        if not keyword.strip():
+        keyword = keyword.strip()
+        if not keyword:
             return []
 
         if limit not in (10, 25, 50, 100):
             raise ValueError('limit must be 10, 25, 50, or 100')
+
+        cache_key = self._user_search_cache_key(
+            keyword,
+            limit,
+            cursor,
+        )
+        cached = self._cache_get(cache_key, list)
+
+        if cached is not None and all(isinstance(user, RobloxUser) for user in cached):
+            return cached.copy()
 
         params: dict[str, Any] = {
             'keyword': keyword,
@@ -225,9 +251,17 @@ class RobloxClient:
                 'Roblox returned an invalid user search result.',
             )
 
-        return [
+        users = [
             self._parse_user(record) for record in records if isinstance(record, dict)
         ]
+
+        self._cache_set(
+            cache_key,
+            users,
+            ttl=self.SEARCH_CACHE_TTL,
+        )
+
+        return users
 
     async def get_users_by_usernames(
         self,
