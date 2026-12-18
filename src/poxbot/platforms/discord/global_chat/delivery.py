@@ -264,7 +264,7 @@ class GlobalChatDelivery:
                 },
             )
             self.service.record_counter(
-                name='bot_global_chat_broadcast_errors_total',
+                name=poxbot_global_chat_broadcast_errors_total',
                 description=(
                     'Total number of API errors encountered while relaying messages'
                 ),
@@ -284,7 +284,7 @@ class GlobalChatDelivery:
                 },
             )
             self.service.record_counter(
-                name='bot_global_chat_broadcast_errors_total',
+                name=poxbot_global_chat_broadcast_errors_total',
                 description=(
                     'Total number of API errors encounteredwhile relaying messages'
                 ),
@@ -320,7 +320,7 @@ class GlobalChatDelivery:
 
                 if moderation_result.action != ModerationAction.ALLOW:
                     self.service.record_counter(
-                        name='bot_global_chat_messages_total',
+                        name=poxbot_t_global_chat_messages_total',
                         description=(
                             'Total count of messages sent to the global chat system'
                         ),
@@ -458,7 +458,7 @@ class GlobalChatDelivery:
 
         start_time = perf_counter()
         self.service.record_counter(
-            name='bot_global_chat_messages_total',
+            name=poxbot_global_chat_messages_total',
             description='Total count of messages sent to the global chat system',
             labels={'status': 'broadcasted'},
         )
@@ -500,7 +500,7 @@ class GlobalChatDelivery:
 
         if self.bot.metrics:
             async with self.bot.metrics.span_async(
-                'bot_global_chat_broadcast',
+                poxbot_global_chat_broadcast',
                 origin_guild=str(original.guild.id),
                 message_id=str(original.id),
             ):
@@ -511,7 +511,7 @@ class GlobalChatDelivery:
         broadcast_duration = perf_counter() - start_time
         if self.bot.metrics:
             self.bot.metrics.record_histogram(
-                name='bot_global_chat_broadcast_duration_seconds',
+                name=poxbot_global_chat_broadcast_duration_seconds',
                 description=(
                     'The time taken to relay a single global chat message'
                     'to all connected guilds in seconds'

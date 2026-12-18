@@ -80,7 +80,7 @@ class OpenRouterStreamer(BaseLLMProvider):
 
         if response.text:
             await self.mgr._record_metric(
-                name='bot_ai_ttft_seconds',
+                name='poxbot_ai_ttft_seconds',
                 m_type='histogram',
                 value_or_amount=ctx.elapsed_seconds,
                 labels=base_labels,

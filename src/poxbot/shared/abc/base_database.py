@@ -204,7 +204,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
         metrics_mgr: Metrics | None = getattr(self.bot, 'metrics', None)
 
         span_context = (
-            metrics_mgr.span_async('bot_database_run_query', query=query_label)
+            metrics_mgr.span_async(poxbot_database_run_query', query=query_label)
             if metrics_mgr
             else nullcontext()
         )
@@ -223,7 +223,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
                 if metrics_mgr:
                     latency = perf_counter() - start_time
                     metrics_mgr.record_histogram(
-                        name='bot_database_query_duration_seconds',
+                        name=poxbot_database_query_duration_seconds',
                         description='Database query execution time in seconds',
                         value=latency,
                         labels={
@@ -234,7 +234,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
                         unit='s',
                     )
                     metrics_mgr.increment_counter(
-                        name='bot_database_queries_total',
+                        name=poxbot_database_queries_total',
                         description='Total number of executed database queries',
                         labels={'operation': 'run_query', 'status': status},
                     )
@@ -250,7 +250,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
         metrics_mgr: Metrics | None = getattr(self.bot, 'metrics', None)
 
         span_context = (
-            metrics_mgr.span_async('bot_database_run_query', query=query_label)
+            metrics_mgr.span_async(poxbot_database_run_query', query=query_label)
             if metrics_mgr
             else asynccontextmanager(lambda: (yield))()
         )
@@ -268,7 +268,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
                 if metrics_mgr:
                     latency = perf_counter() - start_time
                     metrics_mgr.record_histogram(
-                        name='bot_database_query_duration_seconds',
+                        name=poxbot_database_query_duration_seconds',
                         description='Database query execution time in seconds',
                         value=latency,
                         labels={
@@ -279,7 +279,7 @@ class BaseDatabase(ABC):  # ruff: ignore[abstract-base-class-without-abstract-me
                         unit='s',
                     )
                     metrics_mgr.increment_counter(
-                        name='bot_database_queries_total',
+                        name=poxbot_database_queries_total',
                         description='Total number of executed database queries',
                         labels={'operation': 'execute_query', 'status': status},
                     )

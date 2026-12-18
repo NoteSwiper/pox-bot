@@ -63,7 +63,7 @@ class OllamaStreamer(BaseLLMProvider):
 
         if response.text:
             await self.mgr._record_metric(
-                name='bot_llm_response_latency_seconds',
+                name='poxbot_llm_response_latency_seconds',
                 m_type='histogram',
                 value_or_amount=ctx.elapsed_seconds,
                 labels=base_labels,

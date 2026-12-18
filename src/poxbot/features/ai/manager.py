@@ -418,7 +418,7 @@ class LLMManager:
                 )
 
                 await self._record_metric(
-                    name='bot_llm_generation_duration_seconds',
+                    name='poxbot_llm_generation_duration_seconds',
                     m_type='histogram',
                     value_or_amount=ctx.elapsed_seconds,
                     labels=base_labels,
@@ -428,7 +428,7 @@ class LLMManager:
                 )
 
                 await self._record_metric(
-                    name='bot_llm_requests_total',
+                    name='poxbot_llm_requests_total',
                     m_type='counter',
                     value_or_amount=1,
                     labels={
@@ -525,7 +525,7 @@ class LLMManager:
                 # -------------------------------------------------
 
                 await self._record_metric(
-                    name='bot_llm_requests_total',
+                    name='poxbot_llm_requests_total',
                     m_type='counter',
                     value_or_amount=1,
                     labels={
